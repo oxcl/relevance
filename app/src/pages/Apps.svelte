@@ -21,7 +21,7 @@
   );
 </script>
 
-<Hero title="Your apps" subtitle="Everything growing in your store." art="apps" artWidth={420} compact>
+<Hero title="Your apps" subtitle="Everything growing in your store." art="apps" artWidth={420}>
   <a class="btn terra" href="/add" use:ripple><Icon name="add" /> Add app</a>
 </Hero>
 

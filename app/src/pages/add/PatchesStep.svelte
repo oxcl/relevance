@@ -106,12 +106,10 @@
   const base = router.route.name === 'edit' ? `/apps/${router.route.params.id}/edit` : '/add';
 </script>
 
-<Hero title={isModules ? 'Choose modules' : 'Choose patches'} art="patches" artWidth={460} compact>
-  {#snippet eyebrow()}
+<Hero title={isModules ? 'Choose modules' : 'Choose patches'} art="patches" artWidth={600}>
     <span class="row"><span class="tag olive">{toolName}{src && !src.builtin ? ` · ${src.name}` : ''}</span>
       <a class="change" href="{base}/tool" data-back><Icon name="swap_horiz" size={18} /> Change tool</a></span>
-  {/snippet}
-  <p class="muted">Pick the {isModules ? 'Xposed modules to embed with LSPatch' : 'patches you want to apply to this app'}.</p>
+  <p class="lead">Pick the {isModules ? 'Xposed modules to embed with LSPatch' : 'patches you want to apply to this app'}.</p>
 </Hero>
 
 <div class="layout">
@@ -189,7 +187,7 @@
         {/each}
       </div></div>
     {/if}
-    <button class="btn outlined add-custom" onclick={() => editCustom()} use:ripple><Icon name="add" /> Add custom {isModules ? 'module' : 'patch'}</button>
+    <button class="btn outlined-olive add-custom" onclick={() => editCustom()} use:ripple><Icon name="add" /> Add custom {isModules ? 'module' : 'patch'}</button>
   </div>
 
   <aside class="card pad summary">
@@ -317,6 +315,10 @@
     align-items: center;
     gap: 10px;
   }
+  .lead {
+    margin: 10px 0 0;
+    color: var(--text-2);
+  }
   .change {
     display: inline-flex;
     align-items: center;
@@ -355,15 +357,11 @@
     gap: 14px;
     padding: 10px 10px;
     border-bottom: 1px solid color-mix(in srgb, var(--outline) 60%, transparent);
-    border-radius: 14px;
     animation: rise 0.45s var(--ease-out) both;
     transition: background 0.3s;
   }
   .prow:last-child {
     border-bottom: 0;
-  }
-  .prow.on {
-    background: color-mix(in srgb, var(--olive-c) 22%, transparent);
   }
   .ptext {
     flex: 1;
@@ -377,7 +375,8 @@
     cursor: pointer;
   }
   .pn {
-    font-weight: 600;
+    font-weight: 700;
+    font-size: 1.02rem;
   }
   .gear :global(svg) {
     transition: transform 0.6s var(--ease-spring);
@@ -400,6 +399,11 @@
   }
   .custom-h {
     margin-top: 22px;
+  }
+  .outlined-olive {
+    --bg-btn: transparent;
+    --fg-btn: var(--olive-text);
+    box-shadow: inset 0 0 0 1.5px var(--olive);
   }
   .add-custom {
     margin-top: 12px;

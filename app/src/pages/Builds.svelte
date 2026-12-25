@@ -24,7 +24,7 @@
   }
 </script>
 
-<Hero title="Builds" subtitle="Everything running in your GitHub Actions." art="builds" artWidth={420} compact>
+<Hero title="Builds" subtitle="Everything running in your GitHub Actions." art="builds" artWidth={420}>
   <div class="wrap-row">
     <button class="btn" onclick={() => act(() => checkUpdates(), 'Checking all apps for updates')} use:ripple><Icon name="sync" /> Check all for updates</button>
     <button class="btn outlined" onclick={() => act(publishSite, 'Republishing your store')} use:ripple><Icon name="storefront" /> Republish store</button>

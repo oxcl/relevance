@@ -1,0 +1,85 @@
+{
+ "patches": [
+  {
+   "name": "Hide ads",
+   "description": "Hide ads",
+   "default": true,
+   "compatiblePackages": [
+    {
+     "packageName": "com.google.android.youtube",
+     "name": "YouTube",
+     "signatures": [
+      "AB:CD"
+     ],
+     "targets": [
+      {
+       "version": "20.40.45",
+       "isExperimental": true
+      },
+      {
+       "version": "20.14.43",
+       "isExperimental": false
+      },
+      {
+       "version": "19.47.53",
+       "isExperimental": false
+      }
+     ]
+    }
+   ],
+   "options": []
+  },
+  {
+   "name": "Background playback",
+   "description": "Background playback",
+   "default": true,
+   "compatiblePackages": [
+    {
+     "packageName": "com.google.android.youtube",
+     "name": "YouTube",
+     "signatures": [
+      "AB:CD"
+     ],
+     "targets": [
+      {
+       "version": "20.14.43",
+       "isExperimental": false
+      },
+      {
+       "version": "19.47.53",
+       "isExperimental": false
+      }
+     ]
+    }
+   ],
+   "options": []
+  },
+  {
+   "name": "SponsorBlock",
+   "description": "SponsorBlock",
+   "default": true,
+   "compatiblePackages": [
+    {
+     "packageName": "com.google.android.youtube",
+     "name": "YouTube",
+     "signatures": [
+      "AB:CD"
+     ],
+     "targets": [
+      {
+       "version": "20.14.43",
+       "isExperimental": false
+      }
+     ]
+    }
+   ],
+   "options": []
+  },
+  {
+   "name": "Universal",
+   "default": false,
+   "compatiblePackages": null,
+   "options": []
+  }
+ ]
+}

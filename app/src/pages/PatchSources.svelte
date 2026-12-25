@@ -45,7 +45,7 @@
   }
 </script>
 
-<Hero title="Patches" subtitle="The patch ecosystems your apps draw from. Add your own repositories anytime." art="repos" artWidth={420} compact>
+<Hero title="Patches" subtitle="The patch ecosystems your apps draw from. Add your own repositories anytime." art="repos" artWidth={420}>
   <button class="btn terra" onclick={() => (addOpen = true)} use:ripple><Icon name="add" /> Add patch repository</button>
 </Hero>
 

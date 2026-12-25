@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
   let { checked = $bindable(false), disabled = false, label = '', onchange }: { checked?: boolean; disabled?: boolean; label?: string; onchange?: (v: boolean) => void } = $props();
 </script>
 
@@ -17,28 +16,25 @@
     onchange?.(checked);
   }}
 >
-  <span class="handle">
-    <span class="glyph"><Icon name={checked ? 'check' : 'close'} size={14} /></span>
-  </span>
+  <span class="handle"></span>
 </button>
 
 <style>
   .switch {
     position: relative;
     flex: 0 0 auto;
-    width: 52px;
-    height: 32px;
+    width: 50px;
+    height: 28px;
     border-radius: 999px;
-    border: 2px solid var(--outline-strong);
-    background: var(--container-high);
+    border: 0;
+    background: var(--sand);
     cursor: pointer;
     padding: 0;
-    transition: background-color 0.3s var(--ease), border-color 0.3s var(--ease);
+    transition: background-color 0.3s var(--ease), box-shadow 0.3s;
     -webkit-tap-highlight-color: transparent;
   }
   .switch.on {
     background: var(--olive);
-    border-color: var(--olive);
   }
   .switch:disabled {
     opacity: 0.4;
@@ -47,12 +43,13 @@
   .handle {
     position: absolute;
     top: 50%;
-    left: 4px;
-    width: 18px;
-    height: 18px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
-    background: var(--outline-strong);
-    color: var(--container-high);
+    background: var(--surface);
+    color: var(--olive);
+    box-shadow: 0 1px 3px rgba(70, 40, 10, 0.25);
     display: grid;
     place-items: center;
     transform: translate(0, -50%);
@@ -64,26 +61,11 @@
       background-color 0.3s;
   }
   .switch.on .handle {
-    width: 24px;
-    height: 24px;
-    left: 2px;
     background: var(--on-olive);
-    color: var(--olive);
-    transform: translate(20px, -50%);
+    transform: translate(22px, -50%);
   }
   .switch:active .handle {
-    width: 26px;
-    height: 26px;
-  }
-  .glyph {
-    opacity: 0;
-    transform: scale(0.4) rotate(-45deg);
-    transition: all 0.35s var(--ease-spring);
-    display: grid;
-  }
-  .switch.on .glyph {
-    opacity: 1;
-    transform: none;
+    width: 25px;
   }
   .switch:hover .handle::after {
     content: '';

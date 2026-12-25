@@ -84,7 +84,7 @@ jobs:
         run: node .relevance/engine.mjs fail --app "$APP" --status "${x('job.status')}"
 
   site:
-    name: Publish F-Droid repo and store
+    name: Publish F-Droid repo
     needs: build
     if: needs.build.result == 'success' && needs.build.outputs.skip != 'true'
     uses: ./.github/workflows/relevance-publish.yml
@@ -98,7 +98,7 @@ jobs:
 
 export const PUBLISH_WORKFLOW = `# Managed by Relevance (engine ${ENGINE_VERSION}). Changes may be overwritten.
 name: Relevance publish
-run-name: Publish F-Droid repository and store site
+run-name: Publish F-Droid repository
 
 on:
   workflow_call:
@@ -116,7 +116,7 @@ concurrency:
 
 jobs:
   publish:
-    name: F-Droid repo and store site
+    name: F-Droid repo
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment:
@@ -143,7 +143,7 @@ jobs:
           cache-dependency-path: .relevance/engine.version
       - name: Install fdroidserver
         run: pip install --quiet fdroidserver
-      - name: Generate F-Droid repository and store site [site]
+      - name: Generate F-Droid repository [site]
         run: node .relevance/engine.mjs site
       - name: Configure Pages
         uses: actions/configure-pages@v6
@@ -240,7 +240,7 @@ This repository is managed by [Relevance](${relevanceUrl}). It holds everything 
 
 ## Install
 
-- **Store:** ${pages}
+- **Store:** ${relevanceUrl}/store/${owner}/${repo}
 - **F-Droid repository:** ${pages}/fdroid/repo
 
 APKs are published as GitHub Releases of this repository. Signing keys are kept as encrypted

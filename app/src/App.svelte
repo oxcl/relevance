@@ -18,6 +18,9 @@
   import PatchSources from './pages/PatchSources.svelte';
   import Settings from './pages/Settings.svelte';
   import Recipe from './pages/Recipe.svelte';
+  import Store from './pages/Store.svelte';
+  import Agent from './pages/Agent.svelte';
+  import { storePath } from '$shared/store';
   import NotFound from './pages/NotFound.svelte';
 
   definePatterns([
@@ -34,6 +37,9 @@
     ['patches', '/patches'],
     ['settings', '/settings'],
     ['recipe', '/recipe'],
+    ['agent', '/agent'],
+    ['store', '/store/:owner/:repo'],
+    ['storeapp', '/store/:owner/:repo/:id'],
   ]);
 
   const pages: Record<string, any> = {
@@ -50,24 +56,29 @@
     patches: PatchSources,
     settings: Settings,
     recipe: Recipe,
+    agent: Agent,
+    store: Store,
+    storeapp: Store,
     notfound: NotFound,
   };
-  const publicRoutes = new Set(['landing', 'auth', 'notfound', 'recipe']);
+  const publicRoutes = new Set(['landing', 'auth', 'notfound', 'recipe', 'store', 'storeapp', 'agent']);
   const chromeless = new Set(['landing', 'auth', 'setup']);
 
-  const nav = [
+  const nav = $derived([
     { name: 'dashboard', href: '/dashboard', label: 'Dashboard', icon: 'home', match: ['dashboard'] },
     { name: 'apps', href: '/apps', label: 'Apps', icon: 'apps', match: ['apps', 'app', 'edit', 'add'] },
     { name: 'builds', href: '/builds', label: 'Builds', icon: 'play_arrow', match: ['builds', 'build'] },
     { name: 'patches', href: '/patches', label: 'Patches', icon: 'extension', match: ['patches'] },
+    ...(session.repo ? [{ name: 'store', href: storePath(session.repo), label: 'Store', icon: 'storefront', match: ['store', 'storeapp'], wide: true }] : []),
+    { name: 'agent', href: '/agent', label: 'Agent', icon: 'terminal', match: ['agent'], wide: true },
     { name: 'settings', href: '/settings', label: 'Settings', icon: 'settings', match: ['settings'] },
-  ];
+  ] as { name: string; href: string; label: string; icon: string; match: string[]; wide?: boolean }[]);
 
   let bellOpen = $state(false);
   let userOpen = $state(false);
   const name = $derived(router.route.name);
   const Page = $derived(pages[name] || NotFound);
-  const showChrome = $derived(session.status === 'ready' && !chromeless.has(name));
+  const showChrome = $derived(session.status === 'ready' && !chromeless.has(name) && !(name.startsWith('store') && `${router.route.params.owner}/${router.route.params.repo}`.toLowerCase() !== session.repo?.toLowerCase()));
   const attention = $derived(data.config?.settings.notifications.inApp !== false ? attentionItems() : []);
   const running = $derived(runningBuilds());
   const badge = $derived(attention.length + running.length);
@@ -77,7 +88,7 @@
     const st = session.status;
     const n = router.route.name;
     if (st === 'signed-out' && !publicRoutes.has(n)) navigate('/', { replace: true });
-    else if (st === 'needs-setup' && n !== 'setup' && n !== 'auth' && n !== 'recipe') navigate('/setup', { replace: true });
+    else if (st === 'needs-setup' && n !== 'setup' && (n === 'landing' || !publicRoutes.has(n))) navigate('/setup', { replace: true });
     else if (st === 'ready' && (n === 'landing' || n === 'setup')) navigate('/dashboard', { replace: true });
   });
 
@@ -143,7 +154,7 @@
 
 <svelte:window onclick={(e) => { if (!(e.target as Element)?.closest?.('.pop-anchor')) { bellOpen = false; userOpen = false; } }} />
 
-{#if session.status === 'idle' || (session.status === 'loading' && !publicRoutes.has(name))}
+{#if session.status === 'idle' || (session.status === 'loading' && (!publicRoutes.has(name) || name.startsWith('store')))}
   <div class="boot" out:fade={{ duration: 300 }}>
     <img src="/logo.svg" alt="" class="boot-logo" />
     <div class="boot-text">Gathering your garden…</div>
@@ -155,7 +166,6 @@
         <img src="/logo.svg" alt="" width="40" height="40" />
         <span>Relevance</span>
       </a>
-      <a class="btn terra add" href="/add" use:ripple><Icon name="add" /> Add app</a>
       <nav>
         {#each nav as n, i}
           {@const active = n.match.includes(name)}
@@ -228,6 +238,7 @@
                   <button class:on={theme.pref === k} onclick={(e) => setTheme(k as any, { x: e.clientX, y: e.clientY })}><Icon name={ic} size={18} />{k}</button>
                 {/each}
               </div>
+              {#each nav.filter((n) => n.wide) as n}<a class="menu-item only-small" href={n.href} onclick={() => (userOpen = false)}><Icon name={n.icon} size={20} />{n.label}</a>{/each}
               <a class="menu-item" href="/settings" onclick={() => (userOpen = false)}><Icon name="settings" size={20} />Settings</a>
               <button class="menu-item" onclick={() => { signOut(); navigate('/'); }}><Icon name="logout" size={20} />Sign out</button>
             </div>
@@ -243,7 +254,7 @@
     </main>
 
     <nav class="bottom">
-      {#each nav as n}
+      {#each nav.filter((n) => !n.wide) as n}
         {@const active = n.match.includes(name)}
         <a href={n.href} class:active aria-current={active ? 'page' : undefined}>
           <span class="pill"><Icon name={n.icon} fill={active} />{#if n.name === 'builds' && running.length}<span class="live-dot"></span>{/if}</span>
@@ -251,9 +262,6 @@
         </a>
       {/each}
     </nav>
-    {#if name !== 'add' && name !== 'edit'}
-      <a class="fab" href="/add" aria-label="Add app" use:ripple in:scale={{ duration: 400, start: 0.4 }}><Icon name="add" size={26} /></a>
-    {/if}
   </div>
 {:else}
   <main style="view-transition-name: page">
@@ -307,19 +315,21 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 22px 16px 18px;
-    background: color-mix(in srgb, var(--bg-2) 70%, transparent);
-    border-right: 1px solid color-mix(in srgb, var(--outline) 60%, transparent);
+    padding: 26px 14px 18px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg-2) 75%, transparent), color-mix(in srgb, var(--bg-2) 45%, transparent));
+    border-right: 1px solid var(--outline);
+    z-index: 2;
   }
   .brand {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 4px 10px 14px;
+    padding: 4px 10px 26px;
     text-decoration: none;
-    font-weight: 900;
-    font-size: 1.45rem;
+    font-weight: 800;
+    font-size: 1.5rem;
     letter-spacing: -0.03em;
+    color: var(--ink);
   }
   .brand img {
     transition: transform 0.6s var(--ease-spring);
@@ -327,28 +337,22 @@
   .brand:hover img {
     transform: rotate(-12deg) scale(1.1);
   }
-  .add {
-    margin: 0 4px 12px;
-    justify-content: flex-start;
-    min-height: 50px;
-    border-radius: 18px;
-    box-shadow: var(--shadow-1);
-  }
   nav {
     display: grid;
-    gap: 4px;
+    gap: 6px;
   }
   .nav-item {
     position: relative;
     display: flex;
     align-items: center;
     gap: 14px;
-    height: 48px;
+    height: 46px;
     padding: 0 18px;
-    border-radius: 999px;
+    border-radius: 14px;
     color: var(--text-2);
     text-decoration: none;
-    font-weight: 500;
+    font-weight: 550;
+    font-size: 1.02rem;
     overflow: hidden;
     isolation: isolate;
     animation: rise 0.5s var(--ease-out) both;
@@ -398,7 +402,6 @@
     align-items: center;
     gap: 10px;
     padding: 12px;
-    border-radius: 18px;
     text-decoration: none;
     color: var(--text-2);
     border-top: 1px solid var(--outline);
@@ -455,9 +458,8 @@
     gap: 4px;
     padding: 4px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--surface) 75%, transparent);
+    background: color-mix(in srgb, var(--surface) 62%, transparent);
     backdrop-filter: blur(14px);
-    box-shadow: var(--shadow-1);
   }
   .pop-anchor {
     position: relative;
@@ -639,19 +641,22 @@
   .content {
     grid-area: main;
     width: 100%;
-    max-width: 1240px;
-    padding: 0 clamp(16px, 3vw, 40px) 60px;
+    max-width: 1280px;
+    padding: 0 clamp(16px, 3vw, 36px) 60px;
     margin: 0 auto;
   }
   .bottom,
-  .fab {
+  .only-small {
     display: none;
   }
 
   @media (max-width: 860px) {
     .shell {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-areas: 'top' 'main';
+    }
+    .only-small {
+      display: flex;
     }
     .rail {
       display: none;
@@ -723,26 +728,6 @@
       from {
         transform: scaleX(0.4);
       }
-    }
-    .fab {
-      position: fixed;
-      right: 18px;
-      bottom: calc(92px + env(safe-area-inset-bottom));
-      z-index: 41;
-      display: grid;
-      place-items: center;
-      width: 58px;
-      height: 58px;
-      border-radius: 20px;
-      background: var(--terra);
-      color: var(--on-terra);
-      box-shadow: var(--shadow-3);
-      overflow: hidden;
-      isolation: isolate;
-      transition: transform 0.35s var(--ease-spring);
-    }
-    .fab:active {
-      transform: scale(0.9);
     }
   }
 </style>

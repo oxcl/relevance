@@ -29,7 +29,7 @@
     { art: 'source', title: 'Point to an app', text: 'Paste a link from APKPure, F-Droid or GitHub Releases, use any APK URL, or upload one.' },
     { art: 'tool', title: 'Pick one tool', text: 'ReVanced, Morphe or LSPatch with Xposed modules. Start from the recommended patches.' },
     { art: 'customize', title: 'Make it yours', text: 'Rename it, give it its own package, and paint a new icon with badges and text.' },
-    { art: 'storefront', title: 'Your own store', text: 'Builds run in your GitHub Actions and land in your F-Droid repository and store site.' },
+    { art: 'storefront', title: 'Your own store', text: 'Builds run in your GitHub Actions and land in your own store, ready to share or add to F-Droid.' },
   ];
   const tiles = [
     { name: 'YouTube', ver: 'v20.40 · Morphe', hues: ['#f2b8a2', '#e98c6f', '#c9e0a5'], status: 'Up to date' },
@@ -189,8 +189,8 @@
   <section class="closing" use:reveal>
     <img class="art" src="/art/storefront.webp" alt="" loading="lazy" />
     <div>
-      <h2>Your store, your domain, your rules.</h2>
-      <p>Everything Relevance produces is static files on your GitHub Pages. Point your own domain at it, or download it as a zip anytime.</p>
+      <h2>Your store, one link away.</h2>
+      <p>Your apps show up right here in Relevance, unlisted until you share the link. The files stay in your own GitHub repository.</p>
       <a class="btn lg terra" href={ctaHref} data-native={!signedIn || undefined} use:ripple>{signedIn ? 'Open your dashboard' : 'Get started — it’s free'} <Icon name="arrow_forward" /></a>
     </div>
   </section>

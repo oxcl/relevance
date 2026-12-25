@@ -1,15 +1,16 @@
 <script lang="ts">
-  let { value = 0, indeterminate = false, label = false, tone = 'olive' }: { value?: number; indeterminate?: boolean; label?: boolean; tone?: 'olive' | 'terra' } = $props();
+  let { value = 0, indeterminate = false, label = false, inside = false, tone = 'olive' }: { inside?: boolean; value?: number; indeterminate?: boolean; label?: boolean; tone?: 'olive' | 'terra' } = $props();
   const pct = $derived(Math.round(Math.max(0, Math.min(1, value)) * 100));
 </script>
 
 <div class="wrap">
-  <div class="bar {tone}" class:indeterminate role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100">
-    <div class="fill" style="transform:scaleX({indeterminate ? 1 : value})">
+  <div class="bar {tone}" class:tall={inside} class:indeterminate role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100">
+    <div class="fill" style="clip-path:inset(0 {indeterminate ? 0 : (1 - Math.max(0, Math.min(1, value))) * 100}% 0 0 round 99px)">
       <span class="shine"></span>
     </div>
+    {#if inside && !indeterminate}<span class="in" class:out={pct < 12} style="left:{Math.max(0, Math.min(1, value)) * 100}%">{pct}%</span>{/if}
   </div>
-  {#if label && !indeterminate}<span class="pct">{pct}%</span>{/if}
+  {#if label && !inside && !indeterminate}<span class="pct">{pct}%</span>{/if}
 </div>
 
 <style>
@@ -26,13 +27,34 @@
     background: var(--container-high);
     overflow: visible;
   }
+  .tall {
+    height: 20px;
+  }
+  .in {
+    position: absolute;
+    top: 0;
+    line-height: 20px;
+    padding: 0 10px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--on-olive);
+    transform: translateX(-100%);
+    transition: left 0.9s var(--ease-emph), color 0.3s;
+  }
+  .terra .in {
+    color: var(--on-terra);
+  }
+  .in.out {
+    color: var(--text-2);
+    transform: none;
+  }
   .fill {
     position: absolute;
     inset: 0;
     border-radius: inherit;
     background: linear-gradient(90deg, color-mix(in srgb, var(--olive) 75%, #fff), var(--olive));
-    transform-origin: left;
-    transition: transform 0.9s var(--ease-emph);
+    transition: clip-path 0.9s var(--ease-emph);
     overflow: hidden;
   }
   .terra .fill {
@@ -46,7 +68,6 @@
     animation: shine 1.8s ease-in-out infinite;
   }
   .indeterminate .fill {
-    transform: none !important;
     background: var(--container-high);
   }
   .indeterminate .shine {

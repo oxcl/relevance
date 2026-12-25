@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-process.env.RELEVANCE_WORK = '/tmp/nix-shell.wKJehR/claude-1000/-home-user-Projects-relevance/ba12dd88-374e-422b-a4f7-366e8d52d0a2/scratchpad/work';
+process.env.RELEVANCE_WORK = `${process.env.TMPDIR || '/tmp'}/relevance-test`;
 const { parseListPatches, fromPatchesList } = await import('../engine/patches');
 const { rewriteManifest } = await import('../engine/build');
 import { pickTarget, compareVersions } from '../shared/logic';
@@ -41,14 +41,13 @@ test('parse list-patches', () => {
 });
 
 test('morphe list + target', () => {
-  const j = JSON.parse(readFileSync('/tmp/nix-shell.wKJehR/claude-1000/-home-user-Projects-relevance/ba12dd88-374e-422b-a4f7-366e8d52d0a2/scratchpad/mo.json', 'utf8'));
+  const j = JSON.parse(readFileSync(new URL('./fixtures/morphe-list.json', import.meta.url), 'utf8'));
   const patches = fromPatchesList(j);
   const idx = { tool: 'morphe', sourceId: 'morphe', name: 'Morphe', version: '1', fetchedAt: '', patches } as any;
   const yt = patches.filter((p) => p.packages?.some((c) => c.packageName === 'com.google.android.youtube'));
   const sel = yt.slice(0, 5).map((p) => ({ name: p.name }));
   const t = pickTarget(idx, 'com.google.android.youtube', sel, null);
-  console.log(JSON.stringify(t).slice(0,300)); expect(t.target).toBeTruthy();
-  console.log('target', t.target, t.supported?.slice(0, 4));
+  expect(t.target).toBe('20.14.43');
 });
 
 test('versions', () => {
@@ -92,4 +91,23 @@ test('binary manifest edit renames package, label, authorities and permissions',
   // re-parsing the output must work and a second edit must be stable
   const again = editManifest(r.bytes, { label: 'Eye Mod 2' });
   expect(readManifest(again.bytes)).toEqual({ packageName: 'de.markusfisch.android.binaryeye.mod', label: 'Eye Mod 2' });
+});
+
+test('store links and downloads', async () => {
+  const { isRepoName, releaseUrl, storePath, webUrl, pagesUrlFor } = await import('../shared/store');
+  const repo = 'azad/my-apps';
+  expect(releaseUrl('https://github.com/Azad/my-apps/releases/download/t/x.apk', repo)).toBeTruthy();
+  for (const bad of ['https://github.com/evil/my-apps/releases/download/t/x.apk', 'https://github.com/azad/my-apps/releases/download/../../../../evil/x/releases/download/t/x.apk', 'http://github.com/azad/my-apps/releases/download/t/x.apk', 'https://github.com@evil.com/azad/my-apps/releases/download/x', 'javascript:alert(1)', undefined])
+    expect(releaseUrl(bad, repo)).toBe(null);
+  expect(webUrl('javascript:alert(1)')).toBe(null);
+  expect(isRepoName('../x')).toBe(false);
+  expect(storePath(repo, 'a b')).toBe('/store/azad/my-apps/a%20b');
+  expect(pagesUrlFor({ settings: {} } as any, 'Azad/azad.github.io')).toBe('https://azad.github.io');
+});
+
+test('old store pages redirect without injecting markup', async () => {
+  const { redirect } = await import('../engine/site');
+  const html = redirect('https://x.test/store/a/b', '</title><script>1</script>');
+  expect(html).toContain('url=https://x.test/store/a/b');
+  expect(html).not.toContain('<script>');
 });

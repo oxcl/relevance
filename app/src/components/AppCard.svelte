@@ -37,7 +37,7 @@
 
 <a class="app card hover" href="/apps/{app.id}" style="--i:{i}">
   <div class="head">
-    <AppIcon {app} size={58} vt="icon-{app.id}" />
+    <AppIcon {app} size={64} vt="icon-{app.id}" />
     <button class="icon-btn sm more" aria-label="More" onclick={(e) => { e.preventDefault(); e.stopPropagation(); menu = !menu; }}><Icon name="more_vert" size={20} /></button>
     {#if menu}
       <div class="menu" transition:fly={{ y: -6, duration: 200 }} role="menu" tabindex="-1" onclick={(e) => { e.preventDefault(); e.stopPropagation(); }} onkeydown={() => {}}>
@@ -108,8 +108,8 @@
     background: var(--container);
   }
   .name {
-    font-weight: 700;
-    font-size: 1.05rem;
+    font-weight: 750;
+    font-size: 1.12rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

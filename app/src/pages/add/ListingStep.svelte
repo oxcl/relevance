@@ -62,7 +62,7 @@
   const ok = $derived(l.summary.trim().length > 0 && l.summary.length <= 80);
 </script>
 
-<Hero title="How it appears in your store" subtitle="Pulled automatically from the source where possible — edit anything." art="store" artWidth={430} compact>
+<Hero title="How it appears in your store" subtitle="Pulled automatically from the source where possible — edit anything." art="store" artWidth={500}>
   {#if d.info?.summary || d.info?.screenshots?.length}<button class="reset" onclick={reset}><Icon name="replay" size={18} /> Reset to source</button>{/if}
 </Hero>
 
@@ -170,7 +170,7 @@
   .shot {
     position: relative;
     flex: 0 0 auto;
-    height: 220px;
+    height: 200px;
     border-radius: 18px;
     overflow: hidden;
     background: var(--container);
@@ -247,8 +247,8 @@
   }
   .add {
     flex: 0 0 auto;
-    width: 140px;
-    height: 220px;
+    width: 150px;
+    height: 200px;
     border-radius: 18px;
     border: 2px dashed var(--outline-strong);
     background: transparent;

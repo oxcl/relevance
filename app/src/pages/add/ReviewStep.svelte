@@ -147,7 +147,7 @@
   }
 </script>
 
-<Hero title="Ready to plant?" subtitle="Here's everything Relevance will build. You can change any of it later." art="review" artWidth={420} compact />
+<Hero title="Ready to plant?" subtitle="Here's everything Relevance will build. You can change any of it later." art="review" artWidth={420} />
 
 <div class="grid">
   <section class="card pad blk" in:fly={{ y: 16, delay: 0 }}>

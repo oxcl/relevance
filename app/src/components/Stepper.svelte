@@ -1,9 +1,9 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  let { steps, current, onjump, compactLabels = [] }: { steps: string[]; current: number; onjump?: (i: number) => void; compactLabels?: string[] } = $props();
+  let { steps, current, onjump, compactLabels = [], inline = false }: { inline?: boolean; steps: string[]; current: number; onjump?: (i: number) => void; compactLabels?: string[] } = $props();
 </script>
 
-<ol class="stepper" style="--n:{steps.length};--p:{steps.length > 1 ? current / (steps.length - 1) : 0}">
+<ol class="stepper" class:inline style="--n:{steps.length};--p:{steps.length > 1 ? current / (steps.length - 1) : 0}">
   <span class="track" aria-hidden="true"><span class="fill"></span></span>
   {#each steps as s, i}
     <li class:done={i < current} class:active={i === current}>
@@ -59,7 +59,7 @@
     cursor: pointer;
     color: var(--muted);
     font-weight: 500;
-    font-size: 0.88rem;
+    font-size: 0.95rem;
   }
   button:disabled {
     cursor: default;
@@ -74,7 +74,7 @@
     color: var(--text-2);
     font-weight: 700;
     font-size: 0.9rem;
-    box-shadow: 0 0 0 5px var(--bg);
+    box-shadow: 0 0 0 10px var(--bg);
     transition:
       background-color 0.4s var(--ease),
       color 0.3s,
@@ -89,10 +89,7 @@
   li.active .dot {
     background: var(--terra);
     color: var(--on-terra);
-    transform: scale(1.08);
-    box-shadow:
-      0 0 0 5px var(--bg),
-      0 0 0 9px color-mix(in srgb, var(--terra) 22%, transparent);
+    animation: arrive 0.7s var(--ease-out);
   }
   li.active button {
     color: var(--terra);
@@ -106,6 +103,62 @@
   }
   .short {
     display: none;
+  }
+  @keyframes arrive {
+    0% {
+      box-shadow: 0 0 0 10px var(--bg), 0 0 0 10px color-mix(in srgb, var(--terra) 45%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 10px var(--bg), 0 0 0 26px transparent;
+    }
+  }
+  /* labels beside the numbers, underline that travels with the step */
+  @media (min-width: 861px) {
+    .inline {
+      display: flex;
+      justify-content: space-between;
+    }
+    .inline .track {
+      left: 0;
+      right: 60px;
+    }
+    .inline li {
+      background: var(--bg);
+      padding-right: 18px;
+      z-index: 1;
+    }
+    .inline li:last-child {
+      padding-right: 0;
+    }
+    .inline button {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 1.05rem;
+    }
+    .inline li.active button {
+      color: var(--ink);
+    }
+    .inline .dot {
+      box-shadow: none;
+    }
+    .inline li.active .lbl::after {
+      content: '';
+      position: absolute;
+      left: 44px;
+      right: 8px;
+      bottom: -10px;
+      height: 3px;
+      border-radius: 3px;
+      background: var(--terra);
+      transform-origin: left;
+      animation: underline 0.6s var(--ease-out) both;
+    }
+  }
+  @keyframes underline {
+    from {
+      transform: scaleX(0);
+    }
   }
   @keyframes pop {
     0% {

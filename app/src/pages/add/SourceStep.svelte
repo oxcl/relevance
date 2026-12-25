@@ -140,7 +140,7 @@
   const dupe = $derived(!d.editing && data.config?.apps.some((a) => a.packageName === d.app.packageName));
 </script>
 
-<Hero title="Where does the app come from?" art="source" artWidth={420} compact />
+<Hero title="Where does the app come from?" art="source" artWidth={500} />
 
 <PatchableApps onpick={(pkg) => { tab = 'store'; url = `https://apkpure.com/app/${pkg}`; error = ''; fetchInfo(); }} />
 
@@ -252,9 +252,8 @@
   }
   .cols {
     display: grid;
-    grid-template-columns: 1.1fr 1fr;
-    gap: 16px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 14px;
   }
   .input-card > div {
     display: grid;
@@ -374,8 +373,9 @@
     display: grid;
     place-items: center;
     gap: 10px;
-    min-height: 220px;
-    border: 2px dashed var(--outline);
+    min-height: 180px;
+    height: 100%;
+    border: 1.5px dashed var(--outline-strong);
     background: transparent;
     color: var(--muted);
   }
@@ -384,7 +384,7 @@
   }
   @media (max-width: 860px) {
     .cols {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .tabs {
       flex-wrap: nowrap;

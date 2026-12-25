@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { storePath } from '$shared/store';
   import { onMount, tick } from 'svelte';
   import { slide, fly, fade } from 'svelte/transition';
   import Icon from '$c/Icon.svelte';
@@ -224,7 +225,7 @@
 
   <div class="status">
     <div class="pbar">
-      <Progress value={progress} label tone={run.conclusion === 'failure' ? 'terra' : 'olive'} />
+      <Progress value={progress} inside tone={run.conclusion === 'failure' ? 'terra' : 'olive'} />
       <div class="meta muted">
         <span class="row"><Icon name="schedule" size={18} /> {done ? 'Took' : 'Running for'} {duration(elapsed)}</span>
         <span>·</span>
@@ -246,7 +247,7 @@
     <div class="notice success done" in:fly={{ y: 10 }}>
       <Icon name="celebration" />
       <span><b>{app ? displayName(app) : 'App'} v{st.current.version}</b> is published to your F-Droid repository and store.</span>
-      {#if data.pagesUrl && app}<a class="btn sm" href="{data.pagesUrl}/apps/{app.id}/" target="_blank" rel="noreferrer"><Icon name="storefront" size={18} /> Open in your store</a>{/if}
+      {#if app}<a class="btn sm" href={storePath(session.repo!, app.id)}><Icon name="storefront" size={18} /> Open in your store</a>{/if}
       {#if app}<a class="btn sm outlined" href="/apps/{app.id}">App page</a>{/if}
     </div>
   {/if}
@@ -271,7 +272,7 @@
           <div class="body" transition:slide={{ duration: 300 }}>
             <div class="logbar">
               <label class="chk"><input type="checkbox" bind:checked={autoScroll} /> Auto-scroll</label>
-              <button class="btn soft sm" onclick={() => copy((logs[s.id] || []).map((l) => l.line).join('\n'), 'Log copied')}><Icon name="content_copy" size={16} /> Copy</button>
+              <button class="btn soft sm raised" onclick={() => copy((logs[s.id] || []).map((l) => l.line).join('\n'), 'Log copied')}><Icon name="content_copy" size={16} /> Copy</button>
             </div>
             <div class="log" class:live={stt === 'running'}>
               {#each logs[s.id] || [] as l, k (k)}
@@ -304,7 +305,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 170px;
+    min-height: 150px;
   }
   .who {
     display: flex;
@@ -336,11 +337,14 @@
   }
   .mill {
     position: absolute;
-    right: -10px;
-    top: -30px;
+    right: calc(-1 * clamp(0px, 1.4vw, 20px));
+    top: -84px;
     z-index: 0;
-    width: min(340px, 34%);
-    animation: rise 1s var(--ease-out), sway 10s ease-in-out infinite;
+    width: min(560px, 56%);
+    height: 262px;
+    object-fit: contain;
+    object-position: right bottom;
+    animation: rise 1s var(--ease-out);
   }
   .status {
     display: flex;
@@ -354,9 +358,6 @@
     flex: 1;
     display: grid;
     gap: 10px;
-  }
-  .pbar :global(.bar) {
-    height: 12px;
   }
   .meta {
     display: flex;
@@ -407,10 +408,9 @@
     gap: 10px;
   }
   .step {
-    border-radius: 20px;
+    border-radius: 18px;
     background: var(--surface);
     border: 1px solid var(--outline);
-    box-shadow: var(--shadow-1);
     overflow: hidden;
     animation: rise 0.5s var(--ease-out) both;
     animation-delay: calc(var(--i) * 50ms);
@@ -492,34 +492,46 @@
   .body {
     padding: 0 14px 14px;
   }
+  .body {
+    position: relative;
+  }
   .logbar {
+    position: absolute;
+    z-index: 1;
+    right: 28px;
+    top: 14px;
     display: flex;
-    justify-content: flex-end;
     gap: 8px;
     align-items: center;
-    padding: 4px 0 8px;
   }
   .chk {
     display: flex;
     gap: 6px;
     align-items: center;
-    font-size: 0.85rem;
-    padding: 4px 12px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    height: 34px;
+    padding: 0 14px;
     border-radius: 999px;
-    background: var(--container);
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
     cursor: pointer;
+  }
+  .raised {
+    --bg-btn: var(--surface);
+    box-shadow: var(--shadow-1);
   }
   .chk input {
     accent-color: var(--olive);
   }
   .log {
+    min-height: 62px;
     max-height: 420px;
     overflow: auto;
-    padding: 12px 14px;
+    padding: 14px 16px;
     border-radius: 14px;
-    background: color-mix(in srgb, var(--bg) 80%, var(--container));
-    border: 1px solid var(--outline);
-    font: 0.8rem/1.65 var(--mono);
+    background: var(--container);
+    font: 0.86rem/1.6 var(--mono);
   }
   .ll {
     display: flex;
@@ -574,9 +586,23 @@
     margin-top: 16px;
   }
   @media (max-width: 760px) {
+    .head {
+      min-height: 0;
+      padding-top: 92px;
+    }
     .mill {
-      opacity: 0.35;
-      width: 60%;
+      width: 78%;
+      height: 150px;
+      top: -52px;
+      right: -14px;
+    }
+    .who {
+      gap: 14px;
+    }
+    .logbar {
+      position: static;
+      justify-content: space-between;
+      padding: 0 0 10px;
     }
     .status {
       flex-direction: column;

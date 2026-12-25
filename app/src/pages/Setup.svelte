@@ -199,7 +199,7 @@
     try {
       const run = await runAndWatch(fullName, 'relevance-publish.yml', {}, (r) => {
         publishRunUrl = r.htmlUrl;
-        tasks[i].note = r.status === 'queued' ? 'Waiting for a GitHub runner…' : r.status === 'completed' ? 'Finishing…' : 'Building the F-Droid index and store site…';
+        tasks[i].note = r.status === 'queued' ? 'Waiting for a GitHub runner…' : r.status === 'completed' ? 'Finishing…' : 'Building the F-Droid index…';
       });
       if (run.conclusion !== 'success') throw new Error(`The publish run ${run.conclusion === 'cancelled' ? 'was cancelled' : 'failed'} — open it on GitHub for details`);
       tasks[i].note = 'Checking that your repository answers…';
@@ -236,7 +236,7 @@
     <div class="spacer"></div>
     <button class="btn text sm" onclick={() => { signOut(); navigate('/'); }}>Sign out</button>
   </header>
-  <div class="stepper"><Stepper steps={['Repository', 'Signing key', 'Responsibility', 'Done']} current={step} onjump={(i) => !working && !finished && (step = i)} /></div>
+  <div class="stepper"><Stepper inline steps={['Repository', 'Signing key', 'Responsibility', 'Done']} current={step} onjump={(i) => !working && !finished && (step = i)} /></div>
 
   {#key step}
     <section class="body" in:fly={{ x: 40, duration: 450, opacity: 0 }}>
@@ -313,7 +313,7 @@
             <div class="notice" class:error={isPrivate} in:fade={{ duration: 250 }}>
               <Icon name={isPrivate ? 'warning' : 'info'} />
               {#if isPrivate}
-                <span>With a private repository, your <b>F-Droid repository</b>, <b>store site</b> and <b>direct downloads</b> won't work — they need a public repository.</span>
+                <span>With a private repository, your <b>F-Droid repository</b>, <b>store</b> and <b>direct downloads</b> won't work — they need a public repository.</span>
               {:else}
                 <span>The repository's contents — your app list and configuration — will be <b>publicly visible</b>. Signing keys always stay secret.</span>
               {/if}
@@ -405,7 +405,7 @@
                 <button class="fp mono" onclick={() => copy(fdroidUrl)}>{fdroidUrl}<Icon name="content_copy" size={16} /></button>
                 <div class="wrap-row">
                   <a class="btn sm" href="fdroidrepos://{fdroidUrl.replace(/^https?:\/\//, '')}" data-native><Icon name="android" size={18} /> Open in F-Droid</a>
-                  <a class="btn sm outlined" href={pagesUrl} target="_blank" rel="noreferrer"><Icon name="storefront" size={18} /> Store site</a>
+                  
                 </div>
               </div>
               <QR text={fdroidUrl} size={150} />
@@ -457,19 +457,21 @@
     text-decoration: none;
   }
   .stepper {
-    max-width: 760px;
+    max-width: 920px;
     width: 100%;
-    margin: 6px auto 20px;
+    margin: 10px 0 34px;
   }
   .body {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    gap: 30px;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     flex: 1;
+    isolation: isolate;
   }
   .main {
     display: grid;
+    max-width: min(740px, 68%);
     gap: 16px;
     align-content: start;
   }
@@ -477,9 +479,19 @@
     margin: 0;
     font-size: 1.02rem;
   }
+  .art-col {
+    position: absolute;
+    z-index: -1;
+    right: calc(-1 * clamp(16px, 4vw, 40px));
+    top: -40px;
+    width: min(500px, 46%);
+  }
   .art-col img {
     width: 100%;
-    animation: rise 1s var(--ease-out), sway 10s ease-in-out infinite;
+    animation: rise 1s var(--ease-out);
+  }
+  .main .display {
+    white-space: nowrap;
   }
   .choices {
     display: grid;
@@ -494,12 +506,11 @@
     cursor: pointer;
     align-items: flex-start;
     overflow: visible;
-    border: 2px solid var(--outline);
+    border: 1.5px solid var(--outline);
   }
   .choice.on {
     border-color: var(--olive);
-    background: color-mix(in srgb, var(--olive-c) 35%, var(--surface));
-    box-shadow: var(--shadow-2);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--olive-c) 50%, var(--surface)), var(--surface));
   }
   .radio {
     flex: 0 0 auto;
@@ -583,19 +594,15 @@
     position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    max-width: 460px;
-    padding: 4px;
-    border-radius: 999px;
-    background: var(--container);
+    max-width: 500px;
+    border-radius: 14px;
+    background: var(--surface);
     border: 1px solid var(--outline);
   }
   .segmented .thumb {
     position: absolute;
-    top: 4px;
-    bottom: 4px;
-    left: 4px;
-    width: calc(50% - 4px);
-    border-radius: 999px;
+    inset: 0 50% 0 0;
+    border-radius: 13px;
     background: var(--olive);
     box-shadow: var(--shadow-1);
     transition: transform 0.5s var(--ease-spring);
@@ -781,10 +788,18 @@
     padding-top: 28px;
   }
   @media (max-width: 860px) {
-    .body {
-      grid-template-columns: 1fr;
+    .main {
+      max-width: 100%;
+    }
+    .main .display {
+      white-space: normal;
+    }
+    .stepper {
+      margin: 0 0 16px;
     }
     .art-col {
+      position: static;
+      width: auto;
       order: -1;
       max-height: 200px;
       display: flex;

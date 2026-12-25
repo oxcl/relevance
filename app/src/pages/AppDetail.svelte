@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { storePath } from '$shared/store';
   import { fly, slide } from 'svelte/transition';
   import Icon from '$c/Icon.svelte';
   import AppIcon from '$c/AppIcon.svelte';
@@ -142,7 +143,7 @@
     const s = sourceFor(app.tool, app.patchSourceId);
     return `${location.origin}/recipe#${encodeRecipe(recipeFromApp(app, s ? { tool: s.tool, name: s.name, url: s.url } : undefined))}`;
   }
-  const storeUrl = $derived(data.pagesUrl ? `${data.pagesUrl}/apps/${id}/` : null);
+  const storeUrl = $derived(session.repo ? storePath(session.repo, id) : null);
 </script>
 
 <svelte:window onclick={() => (editMenu = false)} />
@@ -255,14 +256,14 @@
             <h3 class="section-title"><Icon name="storefront" /> In your store</h3>
             <p class="muted small">{app.listing.summary}</p>
             <div class="wrap-row">
-              {#if storeUrl && st.current}<a class="btn sm" href={storeUrl} target="_blank" rel="noreferrer"><Icon name="open_in_new" size={18} /> Store page</a>{/if}
+              {#if storeUrl && st.current}<a class="btn sm" href={storeUrl}><Icon name="storefront" size={18} /> Store page</a>{/if}
               {#if st.current}<a class="btn sm outlined" href={st.current.url} data-native><Icon name="download" size={18} /> APK</a>{/if}
               <button class="btn sm outlined" onclick={() => copy(recipeLink(), 'Recipe link copied')}><Icon name="share" size={18} /> Share recipe</button>
             </div>
           </section>
           <section class="card pad danger-card">
             <h3 class="section-title"><Icon name="delete" /> Remove</h3>
-            <p class="muted small">Removes the app from Relevance, your F-Droid repository and store site.</p>
+            <p class="muted small">Removes the app from Relevance, your store and your F-Droid repository.</p>
             <button class="btn danger sm" onclick={() => (delOpen = true)}>Delete app</button>
           </section>
         </div>
@@ -316,7 +317,7 @@
   </Dialog>
 
   <Dialog bind:open={delOpen} title="Delete {displayName(app)}?" icon="delete">
-    <p>This removes the app from Relevance and, on the next publish, from your F-Droid repository and store site. People who installed it keep their copy.</p>
+    <p>This removes the app from Relevance and, on the next publish, from your store and F-Droid repository. People who installed it keep their copy.</p>
     <label class="row"><input type="checkbox" bind:checked={delReleases} /> Also delete its GitHub releases (all past APKs)</label>
     {#snippet actions()}
       <button class="btn soft" onclick={() => (delOpen = false)}>Cancel</button>

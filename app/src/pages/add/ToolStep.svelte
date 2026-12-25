@@ -60,7 +60,7 @@
   const dialogList = $derived(dialogTool ? list(dialogTool) : []);
 </script>
 
-<Hero title="Choose a patching tool" subtitle="One app uses one tool — you can't mix tools for the same app." art="tool" artWidth={440} compact />
+<Hero title="Choose a patching tool" subtitle="One app uses one tool — you can't mix tools for the same app." art="tool" artWidth={480} />
 
 {#if d.editing && initialTool !== d.app.tool}
   <div class="notice"><Icon name="info" />Switching tools starts the patch selection from scratch.</div>
@@ -145,9 +145,9 @@
     display: grid;
     gap: 10px;
     align-content: start;
-    padding: 20px;
+    padding: 20px 16px;
     cursor: pointer;
-    border: 2px solid var(--outline);
+    border: 1.5px solid var(--outline);
     overflow: hidden;
     isolation: isolate;
     animation: rise 0.6s var(--ease-out) both;
@@ -164,8 +164,7 @@
   }
   .tool.on {
     border-color: var(--olive);
-    box-shadow: var(--shadow-2), 0 0 0 4px color-mix(in srgb, var(--olive) 15%, transparent);
-    background: color-mix(in srgb, var(--olive-c) 22%, var(--surface));
+    background: linear-gradient(160deg, color-mix(in srgb, var(--olive-c) 42%, var(--surface)), var(--surface));
   }
   .check {
     position: absolute;
@@ -195,20 +194,36 @@
   }
   .count-chip {
     justify-self: start;
-    padding: 5px 12px;
-    border-radius: 12px;
-    background: var(--amber-c);
-    color: var(--on-amber-c);
-  }
-  .terra .count-chip {
-    background: var(--terra-c);
-    color: var(--on-terra-c);
-  }
-  .plum .count-chip {
-    background: var(--plum-c);
+    padding: 3px 9px 3px 3px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--olive-c) 38%, transparent);
+    font-size: 0.92rem;
+    white-space: nowrap;
   }
   .count-chip b {
-    font-size: 1.1rem;
+    display: inline-block;
+    min-width: 28px;
+    margin-right: 4px;
+    padding: 1px 7px;
+    text-align: center;
+    border-radius: 8px;
+    background: var(--olive-c);
+    color: var(--on-olive-c);
+    font: 800 1.12rem var(--font);
+  }
+  .terra .count-chip {
+    background: color-mix(in srgb, var(--terra-c) 42%, transparent);
+  }
+  .terra .count-chip b {
+    background: var(--terra-c);
+    color: var(--terra);
+  }
+  .plum .count-chip {
+    background: color-mix(in srgb, var(--plum-c) 45%, transparent);
+  }
+  .plum .count-chip b {
+    background: var(--plum-c);
+    color: var(--plum);
   }
   .sup {
     display: flex;
@@ -228,7 +243,9 @@
     border: 0;
     background: none;
     padding: 4px 0;
-    font-weight: 600;
+    font-weight: 650;
+    font-size: 0.94rem;
+    white-space: nowrap;
     color: var(--olive-text);
     cursor: pointer;
   }
@@ -281,6 +298,23 @@
     }
     .tool {
       min-height: 0;
+      grid-template-columns: 52px 1fr;
+      gap: 6px 16px;
+      padding: 14px;
+    }
+    .tool > * {
+      grid-column: 2;
+    }
+    .tool > .t-ic {
+      grid-column: 1;
+      grid-row: 1 / span 4;
+      zoom: 0.86;
+    }
+    .tool p {
+      margin: 0;
+    }
+    .t-name {
+      font-size: 1.15rem;
     }
   }
 </style>

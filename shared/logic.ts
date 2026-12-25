@@ -135,7 +135,7 @@ export function buildSteps(app: Pick<AppConfig, 'tool' | 'patches' | 'customPatc
   ];
   if (!needsRebuild(app)) {
     steps.push({ id: 'publish', title: 'Publish', subtitle: 'Release with the original signature' });
-    steps.push({ id: 'site', title: 'Publish to F-Droid repo', subtitle: 'Update index and store site' });
+    steps.push({ id: 'site', title: 'Publish to F-Droid repo', subtitle: 'Update the F-Droid index' });
     return steps;
   }
   if (app.tool !== 'none') {
@@ -151,7 +151,7 @@ export function buildSteps(app: Pick<AppConfig, 'tool' | 'patches' | 'customPatc
   }
   steps.push({ id: 'sign', title: 'Sign', subtitle: 'Sign with your repository key' });
   steps.push({ id: 'publish', title: 'Publish', subtitle: 'Create the GitHub release' });
-  steps.push({ id: 'site', title: 'Publish to F-Droid repo', subtitle: 'Update index and store site' });
+  steps.push({ id: 'site', title: 'Publish to F-Droid repo', subtitle: 'Update the F-Droid index' });
   return steps;
 }
 

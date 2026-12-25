@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { slide, scale } from 'svelte/transition';
   import type { IconEdit, Corner } from '$shared/types';
   import Icon from './Icon.svelte';
@@ -14,7 +14,10 @@
     label = '',
     canvas = $bindable(),
     onupload,
-  }: { base?: string | null; edit: IconEdit; label?: string; canvas?: HTMLCanvasElement; onupload?: (f: File) => void } = $props();
+    onreset,
+    changed = false,
+    children,
+  }: { onreset?: () => void; changed?: boolean; children?: Snippet; base?: string | null; edit: IconEdit; label?: string; canvas?: HTMLCanvasElement; onupload?: (f: File) => void } = $props();
 
   let paths = $state<Record<string, string>>({});
   let badgeList = $state<string[]>([]);
@@ -22,7 +25,7 @@
   let imgError = $state(false);
   let browse = $state(false);
   let search = $state('');
-  let open = $state({ image: true, badge: true, text: false });
+  let open = $state({ image: true, badge: true, text: true });
   let smalls: HTMLCanvasElement[] = $state([]);
   const sizes = [192, 96, 48, 24];
 
@@ -72,6 +75,8 @@
 </script>
 
 <div class="editor">
+  <div class="left">
+    {@render children?.()}
   <div class="preview card flat">
     <div class="big">
       <canvas bind:this={canvas} width="512" height="512" class="main" aria-label="Icon preview"></canvas>
@@ -86,6 +91,8 @@
         </figure>
       {/each}
     </div>
+    <p class="muted small state">{changed ? 'Your version of the icon will be built into the app.' : 'The original icon is kept until you change something.'}</p>
+  </div>
   </div>
 
   <div class="panels">
@@ -209,7 +216,7 @@
         </div>
       {/if}
     </section>
-    <button class="btn text sm reset" onclick={() => (edit = freshEdit())}><Icon name="replay" size={18} /> Reset all edits</button>
+    <button class="btn text sm reset" disabled={!changed} onclick={() => (onreset ? onreset() : (edit = freshEdit()))}><Icon name="replay" size={18} /> Back to the original icon</button>
   </div>
 </div>
 
@@ -227,22 +234,30 @@
 <style>
   .editor {
     display: grid;
-    grid-template-columns: minmax(240px, 0.9fr) minmax(0, 1.3fr);
-    gap: 18px;
+    grid-template-columns: minmax(0, 0.93fr) minmax(0, 1fr);
+    gap: 26px;
     align-items: start;
   }
+  .left {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  .state {
+    margin: 0;
+    text-align: center;
+  }
   .preview {
-    position: sticky;
-    top: 80px;
     display: grid;
     justify-items: center;
     gap: 18px;
     padding: 26px 18px;
-    background: radial-gradient(circle at 50% 35%, var(--surface), var(--container));
+    background: color-mix(in srgb, var(--container) 70%, var(--surface));
+    border-color: transparent;
   }
   .big {
     position: relative;
-    width: min(240px, 60vw);
+    width: min(190px, 46vw);
     aspect-ratio: 1;
     border-radius: 23%;
     overflow: hidden;
@@ -300,9 +315,10 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 14px 18px;
+    padding: 11px 18px;
     border: 0;
-    background: none;
+    background: color-mix(in srgb, var(--terra-c) 45%, var(--surface));
+    transition: background 0.25s;
     font-weight: 700;
     font-size: 1.05rem;
     cursor: pointer;
@@ -312,7 +328,7 @@
     flex: 1;
   }
   .ph:hover {
-    background: var(--surface-2);
+    background: var(--terra-c);
   }
   .ph-sw {
     display: flex;
@@ -320,7 +336,7 @@
   .pb {
     display: grid;
     gap: 14px;
-    padding: 4px 18px 18px;
+    padding: 14px 18px 16px;
     transition: opacity 0.3s;
   }
   .pb.dim {
@@ -351,7 +367,7 @@
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
-    height: 8px;
+    height: 7px;
     border-radius: 99px;
     background: linear-gradient(90deg, var(--sand), var(--terra));
     outline: none;
@@ -374,7 +390,7 @@
     height: 22px;
     border-radius: 50%;
     background: var(--surface);
-    border: 3px solid var(--olive);
+    border: 2px solid var(--ink);
     box-shadow: var(--shadow-1);
     cursor: grab;
     transition: transform 0.2s var(--ease-spring);
@@ -387,7 +403,7 @@
     height: 18px;
     border-radius: 50%;
     background: var(--surface);
-    border: 3px solid var(--olive);
+    border: 2px solid var(--ink);
     cursor: grab;
   }
   .rowline {
@@ -450,9 +466,9 @@
     align-items: center;
   }
   .sw {
-    width: 26px;
-    height: 26px;
-    border-radius: 8px;
+    width: 23px;
+    height: 23px;
+    border-radius: 7px;
     border: 2px solid var(--outline);
     background: var(--c);
     cursor: pointer;
@@ -466,8 +482,8 @@
     transform: scale(1.08);
   }
   input[type='color'] {
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
     padding: 0;
     border: 0;
     border-radius: 8px;
@@ -558,11 +574,8 @@
   }
   @media (max-width: 900px) {
     .editor {
-      grid-template-columns: 1fr;
-    }
-    .preview {
-      position: relative;
-      top: 0;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
     }
     .three {
       grid-template-columns: 1fr;

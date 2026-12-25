@@ -5,15 +5,16 @@
     title,
     subtitle = '',
     art,
-    artWidth = 460,
-    compact = false,
+    artWidth = 560,
     banner = false,
+    top = false,
     children,
     eyebrow,
-  }: { title: string; subtitle?: string; art: string; artWidth?: number; compact?: boolean; banner?: boolean; children?: Snippet; eyebrow?: Snippet } = $props();
+  }: { title: string; subtitle?: string; art: string; artWidth?: number; banner?: boolean; top?: boolean; children?: Snippet; eyebrow?: Snippet } = $props();
 </script>
 
-<section class="hero" class:compact class:banner style="--w:{artWidth}px">
+<!-- `top`: the painting climbs behind the page header; `banner`: it spans the page behind the title -->
+<section class="hero" class:banner class:top style="--w:{artWidth}px">
   <div class="art-wrap" aria-hidden="true">
     <img class="art" src="/art/{art}.webp" alt="" use:parallax={0.04} />
   </div>
@@ -30,18 +31,18 @@
     position: relative;
     display: flex;
     align-items: center;
-    min-height: 236px;
-    margin: 0 0 12px;
+    min-height: 196px;
+    margin: 0 0 14px;
     isolation: isolate;
   }
-  .hero.compact {
-    min-height: 196px;
+  .hero.top {
+    min-height: 172px;
   }
   .text {
     position: relative;
     z-index: 1;
-    max-width: min(560px, 58%);
-    padding: 18px 0 14px;
+    max-width: min(600px, 53%);
+    padding: 10px 0;
   }
   .display {
     animation: title-in 0.7s var(--ease-out) both;
@@ -50,7 +51,7 @@
     from {
       opacity: 0;
       transform: translateY(8px);
-      letter-spacing: -0.01em;
+      letter-spacing: -0.005em;
     }
   }
   .sub {
@@ -58,98 +59,130 @@
     color: var(--text-2);
     font-size: 1.05rem;
     line-height: 1.5;
-    max-width: 480px;
     animation: rise 0.7s var(--ease-out) 0.12s both;
   }
   .extra {
-    margin-top: 16px;
+    margin-top: 12px;
     animation: rise 0.7s var(--ease-out) 0.2s both;
   }
   .eyebrow {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     animation: rise 0.5s var(--ease-out) both;
   }
   .art-wrap {
     position: absolute;
     z-index: 0;
-    right: calc(-1 * clamp(16px, 3vw, 40px));
-    top: -8px;
+    right: calc(-1 * clamp(0px, 1.4vw, 20px));
+    top: -14px;
     bottom: -14px;
-    width: min(var(--w), 50%);
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
+    width: min(var(--w), 46%);
     pointer-events: none;
-    animation: art-in 1.1s var(--ease-out) both;
+    /* painted in from right to left, like a wash spreading over paper */
+    -webkit-mask: linear-gradient(100deg, transparent 35%, #000 65%) 100% 0 / 300% 100%;
+    mask: linear-gradient(100deg, transparent 35%, #000 65%) 100% 0 / 300% 100%;
+    animation: paint 1.4s var(--ease-out) both;
   }
-  .art-wrap img {
-    width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    object-position: right center;
-    -webkit-mask-image: radial-gradient(ellipse 78% 76% at 58% 50%, #000 60%, transparent 100%);
-    mask-image: radial-gradient(ellipse 78% 76% at 58% 50%, #000 60%, transparent 100%);
-  }
-  @keyframes art-in {
+  @keyframes paint {
     from {
-      opacity: 0;
-      transform: translateX(16px);
+      -webkit-mask-position: 0 0;
+      mask-position: 0 0;
     }
   }
+  .art-wrap img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: right center;
+  }
+  .top .art-wrap {
+    width: min(var(--w), 72%);
+    top: -66px;
+    right: calc(-1 * clamp(16px, 3vw, 40px));
+  }
+  .top .art-wrap img {
+    object-fit: cover;
+    object-position: right bottom;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%);
+    mask-image: linear-gradient(90deg, transparent, #000 38%);
+  }
 
-  /* wide landscape behind the title (dashboard) */
   .banner {
-    min-height: 300px;
-    margin-top: -8px;
+    align-items: flex-start;
+    min-height: 206px;
+  }
+  .banner .text {
+    padding-top: 0;
+  }
+  .banner .sub {
+    font-size: 1.3rem;
+    font-weight: 600;
   }
   .banner .art-wrap {
-    left: 18%;
+    top: -66px;
+    left: 0;
+    right: calc(-1 * clamp(16px, 3vw, 36px));
+    bottom: -14px;
     width: auto;
-    top: -20px;
-    bottom: -10px;
   }
   .banner .art-wrap img {
-    height: 100%;
-    max-height: none;
     object-fit: cover;
-    object-position: right 40%;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 34%), linear-gradient(180deg, #000 70%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 34%), linear-gradient(180deg, #000 70%, transparent 100%);
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
+    object-position: right 78%;
+    -webkit-mask-image: linear-gradient(90deg, transparent 12%, rgba(0, 0, 0, 0.5) 40%, #000 60%);
+    mask-image: linear-gradient(90deg, transparent 12%, rgba(0, 0, 0, 0.5) 40%, #000 60%);
   }
 
   @media (max-width: 760px) {
     .hero,
-    .hero.compact {
-      flex-direction: column;
-      align-items: stretch;
+    .hero.top {
       min-height: 0;
+      align-items: flex-start;
+      margin-bottom: 10px;
+      padding-bottom: 148px;
     }
     .text {
       max-width: 100%;
-      order: 0;
-      padding-bottom: 4px;
+      padding: 0;
     }
     .art-wrap,
-    .banner .art-wrap {
-      position: relative;
-      inset: auto;
-      order: 1;
-      width: calc(100% + 32px);
-      margin: 0 -16px;
-      height: 180px;
-      justify-content: center;
-    }
-    .art-wrap img {
-      height: 100%;
+    .top .art-wrap {
+      left: -8px;
+      right: -8px;
+      top: auto;
+      bottom: 0;
       width: auto;
-      max-width: 100%;
+      height: 146px;
+    }
+    .art-wrap img,
+    .top .art-wrap img {
+      object-fit: contain;
+      object-position: center;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    .sub {
+      font-size: 0.98rem;
+      margin-top: 6px;
+    }
+    .banner .sub {
+      font-size: 1.05rem;
+    }
+    .banner {
+      padding-bottom: 110px;
+    }
+    .banner .art-wrap {
+      left: -16px;
+      right: -16px;
+      top: auto;
+      bottom: -12px;
+      height: 200px;
+      z-index: -1;
     }
     .banner .art-wrap img {
-      width: 100%;
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 20%, #000 75%, transparent 100%);
-      mask-image: linear-gradient(180deg, transparent 0%, #000 20%, #000 75%, transparent 100%);
+      object-fit: cover;
+      object-position: 84% 60%;
+      -webkit-mask-image: linear-gradient(180deg, transparent, #000 45%);
+      mask-image: linear-gradient(180deg, transparent, #000 45%);
     }
   }
 </style>

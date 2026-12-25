@@ -6,6 +6,7 @@
   import AppCard from '$c/AppCard.svelte';
   import RunningCard from '$c/RunningCard.svelte';
   import { data, session, attentionItems, runningBuilds, appStatus, patchSources, displayName } from '$lib/store.svelte';
+  import { storePath } from '$shared/store';
   import { greeting, ripple, timeAgo } from '$lib/ui.svelte';
 
   let filter = $state<'all' | 'active' | 'update' | 'disabled'>('all');
@@ -32,7 +33,7 @@
 
 {#if attention.length}
   <section class="attention" transition:slide>
-    <h2 class="section-title"><Icon name="notifications_active" fill /> Needs attention</h2>
+    <h2 class="section-title"><Icon name="notifications_active" size={26} fill /> Needs attention</h2>
     <ul>
       {#each attention as a, i (a.appId)}
         <li in:fly={{ x: -12, delay: i * 60 }}>
@@ -64,7 +65,7 @@
   <div class="chips">
     {#each [['all', 'All'], ['active', 'Active'], ['update', 'Needs update'], ['disabled', 'Disabled']] as [k, l]}
       <button class="chip" class:selected={filter === k} onclick={() => (filter = k as any)} use:ripple>
-        {#if filter === k}<Icon name="check" size={16} />{/if}{l} <span class="count">{counts[k as keyof typeof counts]}</span>
+        {l} <span class="count">{counts[k as keyof typeof counts]}</span>
       </button>
     {/each}
   </div>
@@ -112,12 +113,12 @@
     {/each}
     <a class="btn text sm" href="/patches">Manage <Icon name="chevron_right" size={18} /></a>
   </section>
-  {#if data.pagesUrl}
+  {#if session.repo}
     <section class="card pad store">
       <h2 class="section-title"><Icon name="storefront" /> Your store</h2>
-      <p class="muted small">Your F-Droid repository and store website, published on GitHub Pages.</p>
+      <p class="muted small">Share it with a link, or add it to F-Droid for automatic updates.</p>
       <div class="wrap-row">
-        <a class="btn sm" href={data.pagesUrl} target="_blank" rel="noreferrer"><Icon name="open_in_new" size={18} /> Open store</a>
+        <a class="btn sm" href={storePath(session.repo)}><Icon name="storefront" size={18} /> Open store</a>
         <a class="btn sm outlined" href="/settings#repository">F-Droid link</a>
       </div>
     </section>
@@ -129,9 +130,8 @@
     position: relative;
     padding: 18px 22px;
     border-radius: var(--radius-l);
-    background: linear-gradient(135deg, var(--terra), color-mix(in srgb, var(--terra) 80%, #8c3a22));
+    background: var(--terra);
     color: var(--on-terra);
-    box-shadow: var(--shadow-2);
     margin-bottom: 18px;
     overflow: hidden;
   }
@@ -179,8 +179,10 @@
     font-size: 0.82rem;
   }
   .review {
-    --bg-btn: #fff8f3;
-    --fg-btn: #8c3a22;
+    --bg-btn: #fdecd9;
+    --fg-btn: #5b2a16;
+    min-height: 30px;
+    padding: 0 20px;
   }
   .running {
     margin-bottom: 18px;
@@ -212,7 +214,7 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
     gap: 16px;
   }
   .empty {
