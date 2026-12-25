@@ -30,7 +30,7 @@
   const done = $derived(run?.status === 'completed');
 
   const stepDefs = $derived.by(() => {
-    if (run?.kind === 'publish') return [{ id: 'site', title: 'Publish to F-Droid repo', subtitle: 'Generate the index and store site' }];
+    if (run?.kind === 'publish') return [{ id: 'site', title: 'Publish to F-Droid repo', subtitle: 'Generate the F-Droid index' }];
     if (run?.kind === 'updates') return [{ id: 'check', title: 'Check for updates', subtitle: 'Apps, versions and patches' }];
     if (app) return buildSteps(app);
     return [
@@ -265,7 +265,7 @@
           </span>
           <span class="st">{s.title}</span>
           <span class="ss muted">{stt === 'running' ? lastLine(s.id) || s.subtitle : stt === 'skipped' ? 'Skipped' : (stt === 'success' && lastLine(s.id)) || s.subtitle}</span>
-          <span class="sd mono muted">{stt === 'running' ? `Running · ${duration(stepDuration(s.id))}` : stepDuration(s.id) !== undefined ? duration(stepDuration(s.id)) : '—'}</span>
+          <span class="sd mono muted">{#if stt === 'running'}<span class="run">Running · </span>{/if}{stt === 'running' ? duration(stepDuration(s.id)) : stepDuration(s.id) !== undefined ? duration(stepDuration(s.id)) : '—'}</span>
           <Icon name={open[s.id] ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} />
         </button>
         {#if open[s.id]}
@@ -487,6 +487,7 @@
     min-width: 0;
   }
   .sd {
+    white-space: nowrap;
     font-size: 0.82rem;
   }
   .body {
@@ -610,6 +611,9 @@
     }
     .sh {
       grid-template-columns: 28px 1fr auto 24px;
+    }
+    .run {
+      display: none;
     }
     .ss {
       display: none;

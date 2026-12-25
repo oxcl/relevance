@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
 process.env.RELEVANCE_WORK = `${process.env.TMPDIR || '/tmp'}/relevance-test`;
+process.env.RELEVANCE_AGENT_HOME = `${process.env.RELEVANCE_WORK}/agent`;
+process.env.RELEVANCE_REPO = 'azad/my-apps';
+process.env.GITHUB_TOKEN ||= 'test';
 const { parseListPatches, fromPatchesList } = await import('../engine/patches');
 const { rewriteManifest } = await import('../engine/build');
 import { pickTarget, compareVersions } from '../shared/logic';
@@ -110,4 +113,95 @@ test('old store pages redirect without injecting markup', async () => {
   const html = redirect('https://x.test/store/a/b', '</title><script>1</script>');
   expect(html).toContain('url=https://x.test/store/a/b');
   expect(html).not.toContain('<script>');
+});
+
+process.env.RELEVANCE_MCP_TEST = '1';
+
+test('an agent patch joins an app without mixing tools', async () => {
+  const write = process.stdout.write;
+  const { attachPatch } = await import('../mcp/github');
+  process.stdout.write = write;
+  const entry = { id: 'agent-x', name: 'X', url: 'u1', patchNames: ['X'] };
+  const app: any = { name: 'App', tool: 'none', patches: [], customPatches: [] };
+  attachPatch(app, entry, 'morphe');
+  attachPatch(app, { ...entry, url: 'u2' }, 'morphe');
+  expect(app.tool).toBe('morphe');
+  expect(app.customPatches.map((c: any) => c.url)).toEqual(['u2']);
+  expect(() => attachPatch(app, entry, 'revanced')).toThrow('only use one tool');
+});
+
+test('device screen summary', async () => {
+  const { summarizeUi } = await import('../mcp/device');
+  expect(summarizeUi('<node text="A &amp; B" resource-id="x:id/go" class="android.widget.Button" content-desc="" clickable="true" bounds="[0,10][100,30]"/><node text="" class="android.view.View" clickable="false" bounds="[0,0][1,1]"/>')).toBe('(50,20) Button #go "A & B" [clickable]');
+});
+
+test('unzip refuses paths outside its folder', async () => {
+  const { unzip } = await import('../mcp/local');
+  const { writeFileSync, mkdirSync, existsSync } = await import('node:fs');
+  const dir = `${process.env.RELEVANCE_WORK}/zip`;
+  mkdirSync(dir, { recursive: true });
+  const name = Buffer.from('../evil.txt');
+  const lh = Buffer.alloc(30);
+  lh.writeUInt32LE(0x04034b50, 0);
+  lh.writeUInt16LE(name.length, 26);
+  const cd = Buffer.alloc(46);
+  cd.writeUInt32LE(0x02014b50, 0);
+  cd.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt32LE(46 + name.length, 12);
+  end.writeUInt32LE(30 + name.length, 16);
+  writeFileSync(`${dir}/a.zip`, Buffer.concat([lh, name, cd, name, end]));
+  expect(() => unzip(`${dir}/a.zip`, `${dir}/out`)).toThrow('Unsafe path');
+  expect(existsSync(`${dir}/evil.txt`)).toBe(false);
+});
+
+test('publishing commits the bundle, its source and the app, then starts a build', async () => {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { HOME } = await import('../mcp/env');
+  expect(HOME).toBe(process.env.RELEVANCE_AGENT_HOME!);
+  const dir = `${HOME}/projects/notes`;
+  mkdirSync(`${dir}/patch`, { recursive: true });
+  mkdirSync(`${dir}/build`, { recursive: true });
+  const src = 'val patch = 1';
+  writeFileSync(`${dir}/project.json`, JSON.stringify({ id: 'notes', appId: 'notes', packageName: 'com.notes', version: '1' }));
+  writeFileSync(`${dir}/patch/Patch.kt`, src);
+  writeFileSync(`${dir}/build/patch.mpp`, 'bundle');
+  writeFileSync(`${dir}/build/build.json`, JSON.stringify({ tool: 'morphe', sourceHash: new Bun.CryptoHasher('sha256').update(src).digest('hex'), patches: ['Hide Login'], bundle: `${dir}/build/patch.mpp`, apk: '' }));
+  const cfg = { version: 1, apps: [{ id: 'notes', name: 'Notes', packageName: 'com.notes', tool: 'none', patches: [], customPatches: [] }], settings: { relevanceUrl: 'https://r.test/' } };
+  const posts: Record<string, any> = {};
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: any, init: any = {}) => {
+    const path = new URL(String(url)).pathname.replace('/repos/azad/my-apps', '');
+    const method = init.method || 'GET';
+    if (method !== 'GET') posts[`${method} ${path}`] = JSON.parse(init.body);
+    const body =
+      path === '/contents/relevance.json' ? { type: 'file', encoding: 'base64', sha: 's', content: btoa(JSON.stringify(cfg)) }
+      : path === '' ? { default_branch: 'main' }
+      : path.includes('/git/ref/') ? { object: { sha: 'p' } }
+      : path.includes('/git/trees/') ? { tree: [] }
+      : path.includes('/git/commits/') ? { tree: { sha: 't' } }
+      : { sha: 'new' };
+    return new Response(path.endsWith('/dispatches') ? null : JSON.stringify(body), { status: path.endsWith('/dispatches') ? 204 : 200, headers: { 'content-type': 'application/json' } });
+  }) as any;
+  try {
+    const { publish } = await import('../mcp/github');
+    const out = await publish('notes', undefined, true);
+    expect(out).toContain('https://r.test/store/azad/my-apps/notes');
+    const tree = posts['POST /git/trees'].tree as any[];
+    const paths = tree.map((t) => t.path);
+    const bundle = paths.find((p) => /^\.relevance\/patches\/notes\/agent-hide-login-[0-9a-f]{10}\.mpp$/.test(p));
+    expect(bundle).toBeTruthy();
+    expect(paths).toContain('.relevance/patches/notes/agent-hide-login.kt');
+    const app = JSON.parse(tree.find((t) => t.path === 'relevance.json').content).apps[0];
+    expect(app.tool).toBe('morphe');
+    expect(app.customPatches[0].url).toBe(`https://raw.githubusercontent.com/azad/my-apps/HEAD/${bundle}`);
+    expect(app.customPatches[0].patchNames).toEqual(['Hide Login']);
+    expect(Object.keys(posts).some((k) => k.endsWith('relevance-build.yml/dispatches'))).toBe(true);
+    // a source edited after the build must not be published
+    writeFileSync(`${dir}/patch/Patch.kt`, 'val patch = 2');
+    expect(publish('notes', undefined, true)).rejects.toThrow('changed after the last build');
+  } finally {
+    globalThis.fetch = real;
+  }
 });

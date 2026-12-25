@@ -1,7 +1,7 @@
 # Relevance
 
 Modify Android apps, build them in **your own GitHub Actions**, and publish them to your own
-**F-Droid repository** and **app store website** on GitHub Pages — kept up to date automatically.
+**store** and **F-Droid repository**, kept up to date automatically.
 
 Live: https://relevance.cocoparrot-backend.workers.dev
 
@@ -13,7 +13,7 @@ Live: https://relevance.cocoparrot-backend.workers.dev
         │                                      ├─ .relevance/engine.mjs   build engine (auto-updated)
         │                                      ├─ .relevance/state/*.json build state & history
         │                                      ├─ .github/workflows/      build · publish · daily updates
-        │                                      └─ Releases (APKs) + Pages (F-Droid repo & store)
+        │                                      └─ Releases (APKs) + Pages (F-Droid repo)
         │
         └──▶ Cloudflare Worker (thin glue, no database)
               OAuth · CORS-free source previews · log relay (Durable Object) · uploads · email
@@ -25,7 +25,14 @@ Live: https://relevance.cocoparrot-backend.workers.dev
   (pinned by SHA-256), because APKPure's website challenges CI runners.
   Steps: plan → fetch (merges XAPK/APKS with APKEditor) → patch (ReVanced CLI, Morphe CLI, LSPatch)
   → customize (apktool: name, package, icon) → sign (apksigner) → publish (GitHub release)
-  → site (fdroidserver index + static store site).
+  → site (fdroidserver index, plus redirects from old store links).
+- **Stores** are pages of the web app (`/store/<owner>/<repo>`), rendered in the visitor's browser from the
+  repository's public files. APKs download straight from GitHub Releases. Stores are unlisted: no
+  directory, no search, `noindex`. To take one down, add it to `BLOCKED_STORES` in `shared/store.ts`.
+- **mcp/** — an MCP server that lets a coding agent write patches on the user's own computer: decompile
+  (jadx, apktool), compile Kotlin patches, apply them (ReVanced or Morphe CLI), test over adb and publish
+  to the user's repository. Bundled to `/relevance-mcp.mjs`; users set it up on the `/agent` page.
+  Every downloaded tool is pinned by version and SHA-256 in `mcp/tools.ts`.
 - **worker/** — Cloudflare Worker. Live build logs are pushed by the engine with a GitHub Actions
   OIDC token and relayed to the browser over WebSocket.
 - **shared/** — data model, version selection, source adapters (APKPure, F-Droid, GitHub
@@ -39,6 +46,8 @@ Live: https://relevance.cocoparrot-backend.workers.dev
 nix develop            # bun, node, wrangler, java, apktool, apksigner
 bun install
 bun test tests/        # engine unit tests
+bun scripts/shots.ts <dir>   # screenshots of every page with mocked data (after a build)
+bun scripts/mcp-call.ts status '{}'   # call a tool of the built MCP server
 bun run dev            # vite dev server (proxy /api to `wrangler dev` on :8787)
 bun run deploy         # build + wrangler deploy
 ```

@@ -142,7 +142,7 @@ export function buildSteps(app: Pick<AppConfig, 'tool' | 'patches' | 'customPatc
     steps.push({
       id: 'patch',
       title: `Patch with ${toolName[app.tool]}`,
-      subtitle: app.tool === 'lspatch' ? 'Embed Xposed modules' : `Apply ${app.patches.length} patches`,
+      subtitle: app.tool === 'lspatch' ? 'Embed Xposed modules' : `Apply ${app.patches.length + (app.customPatches || []).filter((c) => c.enabled).length} patches`,
     });
   }
   const c = app.customize || {};
@@ -197,7 +197,7 @@ export function isValidPackageName(p: string): boolean {
   return /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(p);
 }
 
-// ---- recipes (shared via store sites) --------------------------------------------------------
+// ---- recipes (shared via stores) --------------------------------------------------------
 
 function b64urlEncode(bytes: Uint8Array): string {
   let s = '';

@@ -5,3 +5,4 @@ dist/
 .wrangler/
 app/src/generated/
 *.log
+app/public/relevance-mcp.mjs

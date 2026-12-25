@@ -180,7 +180,7 @@
     </div>
     <div class="tree card" use:reveal={1}>
       <div class="tree-head"><Icon name="github" size={18} /><span class="mono">you/my-apps</span></div>
-      {#each [['description', 'relevance.json', 'apps, patches, settings'], ['folder_open', '.github/workflows/', 'build · publish · daily updates'], ['folder_open', '.relevance/', 'build engine, state, icons'], ['deployed_code', 'Releases', 'every APK you ever built'], ['public', 'GitHub Pages', 'F-Droid repo + store site']] as [ic, name, note], i}
+      {#each [['description', 'relevance.json', 'apps, patches, settings'], ['folder_open', '.github/workflows/', 'build · publish · daily updates'], ['folder_open', '.relevance/', 'build engine, state, icons'], ['deployed_code', 'Releases', 'every APK you ever built'], ['public', 'GitHub Pages', 'F-Droid repo + store']] as [ic, name, note], i}
         <div class="tree-row" style="--i:{i}"><Icon name={ic} size={18} /><span class="mono">{name}</span><span class="muted small">{note}</span></div>
       {/each}
     </div>

@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "build:engine": "bun build engine/main.ts --target node --format esm --outfile app/src/generated/engine.mjs --minify-syntax",
-    "dev": "bun run build:engine && vite --config app/vite.config.ts",
-    "build": "bun run build:engine && vite build --config app/vite.config.ts",
+    "dev": "bun run build:engine && bun run build:mcp && vite --config app/vite.config.ts",
+    "build:mcp": "bun build mcp/server.ts --target node --format esm --outfile app/public/relevance-mcp.mjs --minify-syntax",
+    "test": "bun test tests/",
+    "build": "bun run build:engine && bun run build:mcp && vite build --config app/vite.config.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "deploy": "bun run build && wrangler deploy"
   },

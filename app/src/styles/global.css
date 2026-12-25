@@ -839,3 +839,6 @@ h4 {
   background: var(--container);
   color: var(--text-2);
 }
+.notice > .btn {
+  flex: none;
+}

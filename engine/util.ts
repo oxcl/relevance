@@ -173,7 +173,7 @@ export async function ghApi<T = any>(path: string, init: RequestInit & { raw?: b
     ...init,
     headers: {
       Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      ...(env.GITHUB_TOKEN ? { Authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}),
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'Relevance-Engine',
       ...(init.body && typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}),

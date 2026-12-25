@@ -12,7 +12,7 @@ A user signs in and connects their GitHub. They add an app by choosing where its
 
 For supported sources, Relevance keeps the app and its patches up to date. It picks the newest app version that the selected patches support rather than the absolute latest, for stability. Apps uploaded directly are updated by hand.
 
-A user's apps appear in their own F-Droid repository and their own static store website, both on their GitHub and under their control, including the domain. The whole output is static files, so users can also download it as a zip. On Relevance's website, a user's apps are visible only to that user while signed in. When a build fails or an update changes what the user picked, Relevance tells the user by email, inside Relevance, and with a warning in the app's description in F-Droid.
+A user's apps appear in their own store inside Relevance and in their own F-Droid repository. The files stay on their GitHub: Relevance only displays them.
 
 ## Parts
 
@@ -26,7 +26,7 @@ A user's apps appear in their own F-Droid repository and their own static store 
 
 - Warm Material 3 style: cream and warm-sand backgrounds, muted terracotta and olive green accents, soft rounded cards with gentle shadows.
 - Each page has its own soft, hand-drawn watercolor illustration in faded tones, such as a calm landscape with hills and a blossoming tree.
-- Use the Roboto font, with bold, confident headlines. Version numbers and package names in a small monospace font.
+- Use the Figtree font (it matches the design images), with bold, confident headlines. Version numbers and package names in a small monospace font.
 - Pill-shaped buttons, filter chips with counts, and app icons on rounded tiles.
 - The feel: cozy, honest, calm, well-crafted.
 - Both a light mode and a dark mode.
@@ -136,22 +136,22 @@ A user's apps appear in their own F-Droid repository and their own static store 
 - Signing keys.
 - The connected GitHub repository.
 
-### Personal F-Droid repository and store site
+### Personal store and F-Droid repository
 
 - Each user has exactly one F-Droid repository, on their GitHub. They add it to F-Droid to get updates automatically.
-- Relevance generates a static, app-store-style website for each user, similar to F-Droid's, from the apps in their GitHub, and publishes it on GitHub Pages.
-- Each app on the store site shows a description, screenshots and the patches applied. There are no ratings. The description and screenshots are pulled automatically from the source where possible, and the user can change them. Where they cannot be pulled, the user may provide them; this is optional. Deleting an app in Relevance also removes it from the user's F-Droid repository and store site.
-- The store site links back to Relevance as advertisement, for example inviting visitors to customize apps further on Relevance.
-- Each app on the store site has two buttons:
+- Each user has an app-store-style page at `/store/<owner>/<repo>` on Relevance, read in the browser from the public files in their GitHub repository. GitHub Pages only serves the F-Droid repository. Stores are unlisted: only people with the link find them.
+- Each app in the store shows a description, screenshots and the patches applied. There are no ratings. The description and screenshots are pulled automatically from the source where possible, and the user can change them. Where they cannot be pulled, the user may provide them; this is optional. Deleting an app in Relevance also removes it from the user's F-Droid repository and store.
+- For visitors, the store invites them to customize apps further on Relevance.
+- Each app in the store has two buttons:
   - Share: shares the link to the site.
   - Use this recipe: opens the visitor's own Relevance with the same app source, patches and modifications, so they can build it themselves.
-- Visitors can see the available versions of each app and download any of them directly from the store site, without going through F-Droid. All past versions are kept. The user controls the store site, including its domain. It is not on Relevance's infrastructure.
-- The whole output is static files. Users can also export it, for example by downloading it as a zip.
+- Visitors can see the available versions of each app and download any of them directly from the store, without going through F-Droid. All past versions are kept. The F-Droid repository can use the user's own domain.
+- The F-Droid repository is static files. Users can export it, for example by downloading it as a zip.
 
 ### Privacy of apps on Relevance
 
-- On Relevance's own website, a user's apps are visible only to that user while signed in.
-- Relevance's main website has no public listing of modified apps. Recipes are shared only through the store sites.
+- On Relevance's own website, a user's dashboard is visible only to that user while signed in. Their store is visible to anyone who has its link.
+- Relevance's main website has no public listing of modified apps. Recipes are shared only through the stores.
 
 ### Notifications
 
@@ -164,3 +164,10 @@ A user's apps appear in their own F-Droid repository and their own static store 
   - A notice inside Relevance.
   - A warning at the top of the app's description in F-Droid, for example: an update is available but the build is failing, check it out.
 - Users can turn off any channel.
+
+### Writing patches with an agent
+
+- Users connect the coding agent they already use to Relevance's MCP server, which runs on their own computer.
+- The agent can download and decompile an app, write a Kotlin patch, build it, try it on a phone or emulator over adb, and publish it to the user's repository, where GitHub Actions builds the app as usual.
+- Relevance's server is not involved: GitHub is the bridge between the user's computer and the website.
+- Publishing always needs the user's agreement.

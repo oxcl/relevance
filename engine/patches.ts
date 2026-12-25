@@ -1,9 +1,10 @@
 // Patch bundles: resolve builtin + custom sources and produce normalized indexes.
-import { existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import type { PatchDef, PatchIndex, PatchSource, PatchToolId, PatchOptionDef } from '../shared/types';
 import { fromPatchesList } from '../shared/patchlist';
 export { fromPatchesList };
-import { download, ghApi, info, latestReleaseAsset, log, run, WORK } from './util';
+import { download, ghApi, info, latestReleaseAsset, log, REPO, run, WORK } from './util';
 
 export const INDEX_BASE = 'https://raw.githubusercontent.com/oxcl/relevance/index';
 
@@ -51,8 +52,15 @@ export async function fetchBundle(src: { tool: PatchToolId; url: string; id?: st
   if (cached) return { file: cached, version: b.version };
   const ext = src.tool === 'morphe' ? '.mpp' : '.rvp';
   const file = `${WORK}/bundles/${(src.id || 'custom').replace(/\W/g, '_')}-${bundleCache.size}${ext}`;
-  info(`Downloading ${src.tool} patches ${b.version}`);
-  await download(b.url, file);
+  // patches kept in this repository are already checked out (and unreachable by URL when it is private)
+  const own = REPO && b.url.startsWith(`https://raw.githubusercontent.com/${REPO}/HEAD/.relevance/patches/`) ? decodeURIComponent(b.url.split('/HEAD/')[1]) : '';
+  if (own && !own.split('/').includes('..') && existsSync(own)) {
+    mkdirSync(dirname(file), { recursive: true });
+    copyFileSync(own, file);
+  } else {
+    info(`Downloading ${src.tool} patches ${b.version}`);
+    await download(b.url, file);
+  }
   bundleCache.set(b.url, file);
   return { file, version: b.version };
 }

@@ -49,6 +49,12 @@
   <button class="btn terra" onclick={() => (addOpen = true)} use:ripple><Icon name="add" /> Add patch repository</button>
 </Hero>
 
+<a class="card hover own" href="/agent">
+  <span class="own-ic"><Icon name="terminal" /></span>
+  <span class="grow"><b>Grow your own patch</b><span class="muted">Ask your coding agent to write one for any app.</span></span>
+  <Icon name="chevron_right" />
+</a>
+
 <div class="grid">
   {#each sources as s, i (s.id)}
     {@const idx = data.indexes[s.id]}
@@ -113,6 +119,28 @@
 </Dialog>
 
 <style>
+  .own {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin-bottom: 16px;
+    padding: 14px 18px;
+    text-decoration: none;
+    background: color-mix(in srgb, var(--olive-c) 42%, var(--surface));
+  }
+  .own .grow {
+    display: grid;
+    flex: 1;
+  }
+  .own-ic {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--olive);
+    color: var(--on-olive);
+  }
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
