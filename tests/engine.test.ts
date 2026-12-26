@@ -210,6 +210,7 @@ test('repositories follow the site to its new address', async () => {
   const { movedUrl } = await import('../shared/store');
   const now = 'https://relevance.example.dev';
   expect(movedUrl('https://relevance.cocoparrot-backend.workers.dev/', now)).toBe(now);
+  expect(movedUrl('https://relevance.intricate-machines.workers.dev', 'https://relevance.digga.pw')).toBe('https://relevance.digga.pw');
   expect(movedUrl('https://my-own.example', now)).toBe(null);
   expect(movedUrl('https://relevance.cocoparrot-backend.workers.dev', 'http://localhost:5173')).toBe(null);
 });

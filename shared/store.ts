@@ -5,8 +5,9 @@ import type { AppConfig, AppState, RelevanceConfig } from './types';
 /** Stores taken down after a valid complaint ("owner/repo", lower case). */
 export const BLOCKED_STORES: string[] = [];
 
-/** Addresses Relevance no longer answers on. Repositories that still point to one are moved to the current site. */
-const RETIRED_URLS = ['https://relevance.cocoparrot-backend.workers.dev'];
+/** Earlier addresses of Relevance. Visitors and repositories that still use one are moved to the current site. */
+export const SITE_URL = 'https://relevance.digga.pw';
+export const RETIRED_URLS = ['https://relevance.cocoparrot-backend.workers.dev', 'https://relevance.intricate-machines.workers.dev'];
 export const movedUrl = (stored: string | undefined, current: string): string | null =>
   RETIRED_URLS.includes((stored || '').replace(/\/+$/, '')) && current.startsWith('https://') && !RETIRED_URLS.includes(current) ? current : null;
 

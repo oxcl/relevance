@@ -5,7 +5,7 @@ const TAB = process.env.TAB || 'store';
 const SRC = process.env.SRC || 'https://f-droid.org/packages/de.markusfisch.android.binaryeye/';
 const CUSTOM = process.env.CUSTOM !== '0';
 const P = process.env.PREFIX || '';
-const U = 'https://relevance.intricate-machines.workers.dev';
+const U = 'https://relevance.digga.pw';
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 950 } })).newPage();
 page.on('requestfinished', async (r) => { if (/upload|releases|git\/|dispatches/.test(r.url())) console.log('req', r.method(), r.url().slice(0, 110), (await r.response())?.status()); });
