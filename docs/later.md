@@ -48,3 +48,8 @@ with `publish_patch`, and follow the build in GitHub Actions until the app is in
 tools are comfortable enough for other people's agents in a public product.
 
 Everything before publishing can be tested without a repository; only this last part is open.
+
+**Also on the PC:** run YouTube with the "Hide voice search button" patch on an emulator with Google Play, or a
+phone, and look at the search box. The patch applies and changes one instruction on 21.23.492 and 21.51.370, but
+it was never seen running: the cloud emulator has no Google Play and is too slow for YouTube, even unpatched.
+The patch is in docs/examples/youtube-hide-voice-search.kt.

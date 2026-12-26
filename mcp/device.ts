@@ -113,7 +113,14 @@ export async function device(a: DeviceArgs): Promise<Content[]> {
       const n = String(Math.min(Math.max(1, Math.round(a.lines || 150)), 1000));
       const app = pid ? (await run(['logcat', '-d', '-t', n, `--pid=${pid}`], true)).text : '';
       const crash = (await run(['logcat', '-d', '-b', 'crash', '-t', '80'], true)).text;
-      return text(`${app || 'The app is not running.'}\n--- crashes ---\n${crash}`.slice(-24_000));
+      // why Android itself stopped it: not responding, killed, or missing Google Play
+      const system = a.package
+        ? (await run(['logcat', '-d', '-t', '4000', 'ActivityManager:I', 'ActivityTaskManager:I', 'GooglePlayServicesUtil:W', '*:S'], true)).text
+            .split('\n')
+            .filter((l) => l.includes(a.package!) && /ANR in|Killing|has died|Force finishing|timeout|requires the Google Play|Reason:/.test(l))
+        : [];
+      const seen = [...new Map(system.map((l) => [l.replace(/^\S+ \S+\s+\d+\s+\d+ /, ''), l])).values()].slice(-15);
+      return text(`${app || 'The app is not running.'}\n--- crashes ---\n${crash}${seen.length ? `\n--- what Android reported ---\n${seen.join('\n')}` : ''}`.slice(-24_000));
     }
     default:
       throw new Error(`Unknown action ${a.action}`);
