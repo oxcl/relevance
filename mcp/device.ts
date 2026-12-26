@@ -53,8 +53,10 @@ export async function device(a: DeviceArgs): Promise<Content[]> {
   const d = a.serial ? ready.find((x) => x.serial === a.serial) : ready[0];
   if (!d) throw new Error(a.serial ? `Device ${a.serial} isn't connected` : list.length ? `The connected device is ${list[0].state}. Ask the user to accept the USB debugging prompt.` : 'No device connected. Ask the user to plug in a phone with USB debugging enabled, or to start an emulator.');
   if (!a.serial && ready.length > 1) throw new Error(`Several devices are connected, pass serial: ${ready.map((x) => x.serial).join(', ')}`);
-  const run = async (args: string[], allowFail = false) => {
-    const r = await exec(adb, ['-s', d.serial, ...args], { timeout: 120_000 });
+  const run = async (args: string[], allowFail = false, minutes = 2) => {
+    const start = Date.now();
+    const r = await exec(adb, ['-s', d.serial, ...args], { timeout: minutes * 60_000 });
+    if (r.code !== 0 && Date.now() - start >= minutes * 60_000 - 500) throw new Error(`The device did not finish "${args[0]}" within ${minutes} minutes. Check that it is unlocked and not busy, then try again.`);
     if (r.code !== 0 && !allowFail) throw new Error(r.text.trim() || `adb ${args[0]} failed`);
     return r;
   };
@@ -66,7 +68,7 @@ export async function device(a: DeviceArgs): Promise<Content[]> {
   switch (a.action) {
     case 'install': {
       if (!a.apk) throw new Error('This action needs an apk path');
-      const r = await run(['install', '-r', a.apk], true);
+      const r = await run(['install', '-r', a.apk], true, 15);
       if (/INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match/i.test(r.text))
         throw new Error('The app is already installed with a different signature. Uninstalling it deletes its data on this device, so ask the user first, then use action "uninstall".');
       if (!/Success/.test(r.text)) throw new Error(r.text.trim());
@@ -76,9 +78,15 @@ export async function device(a: DeviceArgs): Promise<Content[]> {
       return text((await run(['uninstall', pkg()], true)).text.trim());
     case 'launch':
       await run(['logcat', '-c'], true);
+      if (!(await run(['shell', 'pm', 'path', pkg()], true)).text.includes('package:')) throw new Error(`${pkg()} is not installed on this device. Install it first.`);
       await run(['shell', 'monkey', '-p', pkg(), '-c', 'android.intent.category.LAUNCHER', '1']);
-      await new Promise((r) => setTimeout(r, 2500));
-      return text((await run(['shell', 'pidof', pkg()], true)).text.trim() ? 'Launched and running.' : 'The app is not running after launch: it probably crashed. Read the log.');
+      // slow devices need a while to start the process; a crash shows up in the crash log
+      for (const end = Date.now() + 30_000; Date.now() < end; ) {
+        await new Promise((r) => setTimeout(r, 2500));
+        if ((await run(['shell', 'pidof', pkg()], true)).text.trim()) return text('Launched and running.');
+        if ((await run(['logcat', '-d', '-b', 'crash', '-t', '80'], true)).text.includes(pkg())) break;
+      }
+      return text('The app is not running after launch: it probably crashed. Read the log.');
     case 'stop':
       await run(['shell', 'am', 'force-stop', pkg()]);
       return text('Stopped.');

@@ -126,6 +126,7 @@ const TOOLS: Record<string, ToolDef> = {
       lines: { type: 'number', description: 'Lines, for log' },
     },
     required: ['action'],
+    job: true,
     run: (a) => device(a as any),
   },
   publish_patch: {
