@@ -13,3 +13,5 @@ you are the only developer working on this project. you have 100% ownership.
 please verify that your output works. you are 100% permitted to publish and deploy with wrangler, push to github. do database manipulations in any shape you want. use gh to work strictly with the oxcl/relevance repo. verify frontend in a browser.
 
 don't forget to commit your work and push to the github repo as you progress
+
+docs/later.md lists things the owner asked to be reminded of. read it at the start of a session, and bring up an entry once what it is waiting for has happened (e.g. the owner is at their PC).
