@@ -1,6 +1,6 @@
 // Talk to the built MCP server: bun scripts/mcp-call.ts '<tool>' '<json args>' ['<tool>' '<json args>' …]
 import { spawn } from 'node:child_process';
-const p = spawn('node', ['app/public/relevance-mcp.mjs', ...(process.env.REPO ? ['--repo', process.env.REPO] : [])], { stdio: ['pipe', 'pipe', process.env.VERBOSE ? 'inherit' : 'ignore'] });
+const p = spawn('node', [process.env.MCP || 'app/public/relevance-mcp.mjs', ...(process.env.REPO ? ['--repo', process.env.REPO] : [])], { stdio: ['pipe', 'pipe', process.env.VERBOSE ? 'inherit' : 'ignore'] });
 let buf = '';
 let id = 0;
 const waiting = new Map<number, (v: any) => void>();

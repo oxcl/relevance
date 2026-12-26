@@ -210,8 +210,8 @@ export async function inspectBuild(id: string, log: Log): Promise<string> {
       if (/\.(smali|xml)$/.test(f) && statSync(join(root, f)).isFile()) m.set(f.replace(/^smali[^/]*\//, 'smali/'), join(root, f));
     return m;
   };
-  // line numbers and blank lines carry no behaviour
-  const norm = (f: string) => readFileSync(f, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !/^\.(line|source)\b/.test(l)).join('\n');
+  // line numbers, blank lines and spelled-out default values carry no behaviour
+  const norm = (f: string) => readFileSync(f, 'utf8').split('\n').map((l) => l.trim().replace(/^(\.field .*?) = (?:false|null|0x0[LSTst]?|0\.0f?|'\\u0000')$/, '$1')).filter((l) => l && !/^\.(line|source)\b/.test(l)).join('\n');
   const before = files(join(p.dir, 'decoded'));
   const after = files(out);
   const changed: string[] = [];
