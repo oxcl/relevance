@@ -20,6 +20,7 @@ for (let i = 0; i < argv.length; i += 2) {
   let r = await rpc('tools/call', { name: argv[i], arguments: JSON.parse(argv[i + 1] || '{}') });
   for (let job; (job = r.content?.[0]?.text?.match(/^Still running\. Call wait with job "([^"]+)"/)?.[1]); ) r = await rpc('tools/call', { name: 'wait', arguments: { job } });
   console.log(`\n### ${argv[i]} ${argv[i + 1] || ''} (${((Date.now() - t) / 1000).toFixed(1)} s)${r.isError ? ' ERROR' : ''}`);
-  for (const c of r.content || [r]) console.log(c.text ?? JSON.stringify(c).slice(0, 300));
+  for (const c of r.content || [r]) if (c.type === 'image') await Bun.write(`${process.env.OUT || '.'}/${argv[i]}-${i}.png`, Buffer.from(c.data, 'base64'));
+  else console.log(c.text ?? JSON.stringify(c).slice(0, 300));
 }
 p.stdin.end();
