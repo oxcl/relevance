@@ -1,6 +1,6 @@
 // Relevance MCP server: lets a coding agent write, test and publish patches from the user's own machine.
 import { HOME, send } from './env';
-import { attachPatch, config, findApp, publish, REPO } from './github';
+import { appOrPackage, attachPatch, config, patchedVersion, publish, REPO } from './github';
 import { buildPatch, describe, inspectBuild, newPatch, openApp, projects, search } from './project';
 import { device, devices } from './device';
 import { javaVersion, type Log } from './local';
@@ -78,10 +78,10 @@ const TOOLS: Record<string, ToolDef> = {
     },
   },
   open_app: {
-    description: 'Download an app and decompile it into a project folder you can read. Give a Relevance app id, an https link to an APK, or a local file.',
-    props: { app: str('App id from status'), version: str('Version to download (default: newest at the source)'), url: str('https link to an APK, APKS or XAPK'), file: str('Absolute path of a local APK, APKS or XAPK') },
+    description: 'Download an app and decompile it into a project folder you can read. Give a package name or Relevance app id, an https link to an APK, or a local file. Package names work without a repository and come from APKPure.',
+    props: { app: str('App id from status, or any package name such as com.google.android.youtube'), version: str('Version to download (default: the newest one that also works with the patches the app has in Relevance, or with the community patches for it)'), url: str('https link to an APK, APKS or XAPK'), file: str('Absolute path of a local APK, APKS or XAPK') },
     job: true,
-    run: async (a, log) => openApp({ app: a.app ? await findApp(a.app) : undefined, version: a.version, url: a.url, file: a.file }, log),
+    run: async (a, log) => openApp({ app: a.app ? await appOrPackage(a.app) : undefined, patchedVersion: a.app && !a.version ? () => patchedVersion(a.app) : undefined, version: a.version, url: a.url, file: a.file }, log),
   },
   project_info: { description: 'Show the folders and the state of a project.', props: proj, required: ['project'], readOnly: true, run: async (a) => describe(a.project) },
   search_code: {

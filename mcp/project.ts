@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HOME } from './env';
-import { sourceDownload, zipEntries } from '../engine/build';
+import { sourceDownload, sourceVersions, zipEntries } from '../engine/build';
 import { apkeepDownload } from '../engine/apkeep';
 import { parseListPatches } from '../engine/patches';
 import { download } from '../engine/util';
@@ -39,7 +39,7 @@ export function project(id: string): Project & { dir: string } {
   return { ...p, dir: join(root(), id) };
 }
 
-export async function openApp(opts: { app?: AppConfig; version?: string; url?: string; file?: string }, log: Log): Promise<string> {
+export async function openApp(opts: { app?: AppConfig; version?: string; patchedVersion?: () => Promise<string | null>; url?: string; file?: string }, log: Log): Promise<string> {
   await needJava();
   mkdirSync(join(HOME, 'work'), { recursive: true });
   const tmp = join(HOME, 'work', `open-${process.pid}-${Date.now()}`);
@@ -52,7 +52,13 @@ export async function openApp(opts: { app?: AppConfig; version?: string; url?: s
       await download(opts.url, raw);
     } else if (opts.app) {
       if (opts.app.source.type === 'upload') throw new Error('This app was uploaded by hand. Ask the user for the APK and pass its path as file.');
-      const d = await sourceDownload(opts.app, opts.version || null);
+      const want = opts.version || (await opts.patchedVersion?.()) || null;
+      const d = await sourceDownload(opts.app, want).catch(async (e) => {
+        const all = await sourceVersions(opts.app!).then((v) => v.versions, () => null);
+        if (!want || !all || all.includes(want)) throw e;
+        const near = all.filter((v) => v.split('.')[0] === want.split('.')[0]);
+        throw new Error(`Version ${want} of ${opts.app!.packageName} is not available there. Pass one of these as version: ${(near.length ? near : all).slice(0, 80).join(', ')}`);
+      });
       log(`Downloading ${opts.app.name} ${d.version || ''}\n`);
       if (d.url.startsWith('apkeep:')) {
         const [pkg, ver] = d.url.slice(7).split('@');
@@ -63,7 +69,7 @@ export async function openApp(opts: { app?: AppConfig; version?: string; url?: s
     let apk = raw;
     const names = zipEntries(raw);
     if (!names.includes('AndroidManifest.xml')) {
-      if (!names.some((n) => /\.apk$/i.test(n))) throw new Error('This file is not an APK');
+      if (!names.some((n) => /\.apk$/i.test(n))) throw new Error(opts.url ? 'This link is a web page or another file, not an APK. For an app on APKPure, pass its package name as app instead.' : 'This file is not an APK');
       log('Merging split APKs\n');
       apk = join(tmp, 'merged.apk');
       const bundle = join(tmp, 'bundle.xapk');
@@ -92,7 +98,7 @@ export async function openApp(opts: { app?: AppConfig; version?: string; url?: s
     copyFileSync(apk, join(dir, 'original.apk'));
     renameSync(out, join(dir, 'decoded'));
     renameSync(join(tmp, 'java'), join(dir, 'java'));
-    writeJson(join(dir, 'project.json'), { id, appId: opts.app?.id, packageName, version } satisfies Project);
+    writeJson(join(dir, 'project.json'), { id, appId: opts.app?.id === opts.app?.packageName ? undefined : opts.app?.id, packageName, version } satisfies Project);
     return describe(id);
   } finally {
     rmSync(tmp, { recursive: true, force: true });

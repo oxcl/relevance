@@ -214,3 +214,9 @@ test('repositories follow the site to its new address', async () => {
   expect(movedUrl('https://my-own.example', now)).toBe(null);
   expect(movedUrl('https://relevance.cocoparrot-backend.workers.dev', 'http://localhost:5173')).toBe(null);
 });
+
+test("APKPure's alternate uploads are never the newest version", async () => {
+  const { regularVersions } = await import('../engine/apkeep');
+  expect(regularVersions(['21.51.370', '21.51.370-SECONDARY', '21.44.534-EXTENDED', '21.9.1'])).toEqual(['21.51.370', '21.9.1']);
+  expect(regularVersions(['1.0-SECONDARY'])).toEqual(['1.0-SECONDARY']);
+});

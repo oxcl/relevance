@@ -58,6 +58,17 @@ ${
 Obfuscated names change with every release: for minified code, match on string constants, types and access flags.
 Relevance rebuilds when the app updates. A patch that no longer matches must fail (throw PatchException), never change the wrong method.
 
+Finding the spot inside a method: never use a fixed index. Match what surrounds it, and require exactly one hit:
+  val code = method.instructions.toList()
+  val at = code.indices.filter { i ->
+      code[i].opcode == Opcode.INVOKE_VIRTUAL &&
+          ((code[i] as ReferenceInstruction).reference as? MethodReference)?.name == "setVisibility"
+  }.singleOrNull() ?: throw PatchException("The place to change was not found")
+  // Opcode: com.android.tools.smali.dexlib2; ReferenceInstruction, OneRegisterInstruction (registerA), TwoRegisterInstruction:
+  // com.android.tools.smali.dexlib2.iface.instruction; MethodReference, FieldReference: com.android.tools.smali.dexlib2.iface.reference
+Resource ids (0x7f…) also change with every release. Don't hard-code them.
+To check that a patch survives updates, open_app another version of the app: Patch.kt is kept, so build_patch tries it there.
+
 Changing it (import ${k.ns}.extensions.InstructionExtensions.*):
   addInstructions(index, smali)   replaceInstruction(index, smali)   removeInstruction(index)   instructions
 Registers: p0 is "this" in instance methods; parameters are p1…; v0… are locals and only exist if the method's .locals allows it.

@@ -37,3 +37,14 @@ and let Relevance update by itself. Once it is set up, it should run without the
 - A place where the emulator runs with hardware acceleration (their PC). In the cloud container it only runs
   in slow software mode.
 - Which apps and which start date.
+
+## Agent tools against a real repository
+
+**Asked:** 2026-12-26. **Waiting for:** GitHub access to a real Relevance repository (the owner's, or the test
+repository above). Remind them once they are at their PC.
+
+**Goal:** set up the MCP on the agent's own machine with `--repo owner/name`, write a YouTube patch, publish it
+with `publish_patch`, and follow the build in GitHub Actions until the app is in the store. Judge whether the
+tools are comfortable enough for other people's agents in a public product.
+
+Everything before publishing can be tested without a repository; only this last part is open.

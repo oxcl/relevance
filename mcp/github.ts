@@ -1,6 +1,9 @@
 // The user's Relevance repository, with their own GitHub login (gh or a token). Nothing goes through Relevance.
 import { GitHubProvider } from '../app/src/lib/github';
 import type { AppConfig, RelevanceConfig } from '../shared/types';
+import { patchSourceFor, sourceVersions } from '../engine/build';
+import { BUILTIN_SOURCES, loadIndex } from '../engine/patches';
+import { pickTarget, sortVersionsDesc, specificPatches, versionsFor } from '../shared/logic';
 import { isRepoName, storePath } from '../shared/store';
 import { exec } from './local';
 import { slug, verifiedBuild } from './project';
@@ -24,6 +27,44 @@ export async function findApp(id: string): Promise<AppConfig> {
   const a = apps.find((x) => x.id === id) || apps.find((x) => x.packageName === id);
   if (!a) throw new Error(`No app "${id}" in Relevance. Available: ${apps.map((x) => x.id).join(', ') || 'none'}`);
   return a;
+}
+
+/** An app from the user's repository, or any package name, which then comes from APKPure. */
+export async function appOrPackage(id: string): Promise<AppConfig> {
+  const isPackage = /^[a-zA-Z]\w*(\.\w+)+$/.test(id);
+  if (REPO || !isPackage) {
+    const app = await findApp(id).catch((e) => {
+      if (!isPackage) throw e;
+      return null;
+    });
+    if (app) return app;
+  }
+  return { id, name: id, packageName: id, tool: 'none', patches: [], source: { type: 'apkpure', url: `https://apkpure.com/app/${id}` } } as unknown as AppConfig;
+}
+
+/** Newest version at the source that the community patches for this app support too, so both can be combined. */
+async function communityVersion(app: AppConfig): Promise<string | null> {
+  for (const src of BUILTIN_SOURCES.filter((s) => s.id === 'morphe' || s.id === 'revanced')) {
+    const index = await loadIndex(src);
+    const supported = specificPatches(index, app.packageName).flatMap((p) => versionsFor(p, app.packageName) || []);
+    if (!supported.length) continue;
+    const offered = await sourceVersions(app).then((v) => v.versions || [], () => []);
+    const hit = sortVersionsDesc(supported).find((v) => offered.includes(v));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** The version Relevance would build now, so a new patch is written against what it will be applied to. */
+export async function patchedVersion(id: string): Promise<string | null> {
+  const cfg = REPO ? await config().catch(() => null) : null;
+  const app = cfg?.apps.find((x) => x.id === id || x.packageName === id);
+  if (!cfg || !app) return communityVersion(await appOrPackage(id));
+  if (app.tool === 'lspatch') return null;
+  const src = patchSourceFor(cfg, app);
+  const index = src ? await loadIndex(src) : null;
+  const versions = await sourceVersions(app).then((v) => v.versions, () => null);
+  return pickTarget(index, app.packageName, app.tool === 'none' ? [] : app.patches, versions, app.pin).target;
 }
 
 /** Put the patch into an app's configuration. Replaces an earlier version of the same patch. */
