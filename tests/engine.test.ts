@@ -205,3 +205,11 @@ test('publishing commits the bundle, its source and the app, then starts a build
     globalThis.fetch = real;
   }
 });
+
+test('repositories follow the site to its new address', async () => {
+  const { movedUrl } = await import('../shared/store');
+  const now = 'https://relevance.example.dev';
+  expect(movedUrl('https://relevance.cocoparrot-backend.workers.dev/', now)).toBe(now);
+  expect(movedUrl('https://my-own.example', now)).toBe(null);
+  expect(movedUrl('https://relevance.cocoparrot-backend.workers.dev', 'http://localhost:5173')).toBe(null);
+});

@@ -2,7 +2,7 @@
 // Usage: CHROME=… TOKEN=… FROM=<app id> bun scripts/e2e-clone.ts <outDir>
 import { chromium } from 'playwright-core';
 const out = process.argv[2];
-const U = 'https://relevance.cocoparrot-backend.workers.dev';
+const U = 'https://relevance.intricate-machines.workers.dev';
 const FROM = process.env.FROM || 'binary-eye-mod';
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 950 } })).newPage();

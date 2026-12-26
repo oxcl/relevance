@@ -1,3 +1,4 @@
+import { movedUrl } from '$shared/store';
 import { companionIcon } from '$shared/companions';
 import type { AppConfig, AppState, PatchIndex, PatchSource, RelevanceConfig } from '$shared/types';
 import { ENGINE_VERSION } from '$shared/types';
@@ -221,6 +222,7 @@ export async function saveConfig(mutate: (cfg: RelevanceConfig) => void, message
   const latest = await gh().readText(repo, 'relevance.json');
   const cfg: RelevanceConfig = latest ? JSON.parse(latest.text) : structuredClone($state.snapshot(data.config));
   mutate(cfg);
+  cfg.settings.relevanceUrl = movedUrl(cfg.settings.relevanceUrl, location.origin) || cfg.settings.relevanceUrl;
   const files: FileChange[] = [{ path: 'relevance.json', content: JSON.stringify(cfg, null, 2) + '\n' }, ...extra];
   const upgrade = engineOutdated(data.engineVersion);
   if (upgrade) files.push(...(await engineFiles(repo)));
@@ -251,6 +253,11 @@ export async function ensureEngine() {
   // re-read: another tab or device may have updated it meanwhile
   const ev = await gh().readText(session.repo, '.relevance/engine.version').catch(() => null);
   if (ev) data.engineVersion = ev.text.trim();
+  // logs and store links go to the stored address, so follow the site when it has moved
+  if (data.config && movedUrl(data.config.settings.relevanceUrl, location.origin)) {
+    await saveConfig(() => {}, 'relevance: follow the site to its new address');
+    return true;
+  }
   if (!engineOutdated(data.engineVersion)) return false;
   await gh().commit(session.repo, await engineFiles(session.repo), `relevance: update build engine to ${ENGINE_VERSION}`);
   data.engineVersion = ENGINE_VERSION;

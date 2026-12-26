@@ -3,7 +3,7 @@
 Modify Android apps, build them in **your own GitHub Actions**, and publish them to your own
 **store** and **F-Droid repository**, kept up to date automatically.
 
-Live: https://relevance.cocoparrot-backend.workers.dev
+Live: https://relevance.intricate-machines.workers.dev
 
 ## How it fits together
 

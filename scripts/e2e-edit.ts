@@ -1,7 +1,7 @@
 // Edit flow: remove a patch that disappeared upstream, save and rebuild.
 import { chromium } from 'playwright-core';
 const out = process.argv[2];
-const U = 'https://relevance.cocoparrot-backend.workers.dev';
+const U = 'https://relevance.intricate-machines.workers.dev';
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 950 } })).newPage();
 page.on('pageerror', (e) => console.log('pageerror', e.message));
