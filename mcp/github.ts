@@ -44,11 +44,12 @@ export async function appOrPackage(id: string): Promise<AppConfig> {
 
 /** Newest version at the source that the community patches for this app support too, so both can be combined. */
 async function communityVersion(app: AppConfig): Promise<string | null> {
-  for (const src of BUILTIN_SOURCES.filter((s) => s.id === 'morphe' || s.id === 'revanced')) {
+  for (const id of ['morphe', 'revanced']) {
+    const src = BUILTIN_SOURCES.find((s) => s.id === id)!;
     const index = await loadIndex(src);
     const supported = specificPatches(index, app.packageName).flatMap((p) => versionsFor(p, app.packageName) || []);
     if (!supported.length) continue;
-    const offered = await sourceVersions(app).then((v) => v.versions || [], () => []);
+    const offered = await sourceVersions(app).then((v) => v.versions || []);
     const hit = sortVersionsDesc(supported).find((v) => offered.includes(v));
     if (hit) return hit;
   }
