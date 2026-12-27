@@ -70,7 +70,7 @@ fun Sprout(progress: () -> Float, modifier: Modifier = Modifier, alive: Boolean 
     }
 }
 
-private fun DrawScope.leaf(at: Offset, size: Float, angle: Float, color: Color) {
+fun DrawScope.leaf(at: Offset, size: Float, angle: Float, color: Color) {
     val leaf = Path().apply {
         moveTo(0f, 0f)
         cubicTo(size * .15f, -size * .62f, size * .7f, -size * .62f, size, -size * .12f)

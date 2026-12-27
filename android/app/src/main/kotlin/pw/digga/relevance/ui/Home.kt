@@ -3,6 +3,20 @@ package pw.digga.relevance.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -62,7 +76,7 @@ import pw.digga.relevance.install.Progress
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyListState, onApp: (String) -> Unit, onSettings: () -> Unit, onOpen: (Item) -> Unit) {
+fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyListState, onApp: (String) -> Unit, onSettings: () -> Unit, onOpen: (Item) -> Unit, onAdd: () -> Unit) {
     val c = C
     val pull = rememberPullToRefreshState()
     val updates = ui.items.filter { it.kind == Kind.UPDATE }
@@ -85,7 +99,7 @@ fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyLis
     ) {
         LazyColumn(
             Modifier.fillMaxSize(), list,
-            contentPadding = PaddingValues(bottom = 28.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            contentPadding = PaddingValues(bottom = 104.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         ) {
             item("hero") { Hero(ui, updates, installs, model, list, onSettings) }
             ui.error?.let { e -> item("error") { Notice("The store couldn't be refreshed", e, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp), c.errorC, c.error, R.drawable.ic_error) } }
@@ -110,10 +124,33 @@ fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyLis
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(painterResource(R.drawable.art_empty), null, Modifier.size(240.dp))
                     Text("No apps in this store yet", style = T.section, color = c.ink)
-                    Text("Add the first one at relevance.digga.pw.", color = c.muted)
+                    Text("Add one, and GitHub patches and builds it for you.", color = c.muted)
                 }
             }
         }
+        // small while the list moves down, whole again as soon as it goes back up
+        if (ui.snapshot != null && ui.canEdit != false) AddButton(list, onAdd, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(18.dp))
+    }
+}
+
+@Composable
+private fun AddButton(list: LazyListState, onClick: () -> Unit, modifier: Modifier) {
+    val c = C
+    val wide by remember(list) {
+        var last = 0
+        derivedStateOf { val now = list.firstVisibleItemIndex * 10_000 + list.firstVisibleItemScrollOffset; (now <= last || now < 40).also { last = now } }
+    }
+    val press = remember { MutableInteractionSource() }
+    val down by press.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (down) .9f else 1f, spring(.45f, 700f), label = "press")
+    val turn by animateFloatAsState(if (down) 90f else 0f, spring(.5f, 300f), label = "turn")
+    Row(
+        modifier.becomes(ADD, 22.dp).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(10.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(c.olive)
+            .clickable(press, ripple(color = c.onOlive), role = Role.Button, onClickLabel = "Add an app", onClick = onClick).height(60.dp).padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_add), "Add an app", Modifier.size(25.dp).graphicsLayer { rotationZ = turn }, c.onOlive)
+        AnimatedVisibility(wide, enter = expandHorizontally(spring(.75f, 380f)) + fadeIn(), exit = shrinkHorizontally(spring(.9f, 380f)) + fadeOut()) { Text("Add app", Modifier.padding(start = 10.dp, end = 4.dp), style = T.button, color = c.onOlive, maxLines = 1) }
     }
 }
 

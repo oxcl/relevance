@@ -52,16 +52,23 @@ import kotlinx.coroutines.launch
 import pw.digga.relevance.data.Item
 import pw.digga.relevance.install.Installs
 import pw.digga.relevance.install.Progress
+import pw.digga.relevance.ui.Add
 import pw.digga.relevance.ui.C
 import pw.digga.relevance.ui.Detail
 import pw.digga.relevance.ui.Home
 import pw.digga.relevance.ui.LocalPage
 import pw.digga.relevance.ui.LocalShared
 import pw.digga.relevance.ui.Look
+import pw.digga.relevance.ui.Plant
 import pw.digga.relevance.ui.Settings
 import pw.digga.relevance.ui.Welcome
 
 private const val SETTINGS = ":settings"
+private const val ADDING = ":add"
+private const val PLANTING = ":plant"
+
+/** How far in a page is, so that it is clear in which direction things move */
+private fun depth(page: String) = when (page) { ":welcome" -> -1; "" -> 0; PLANTING -> 2; else -> 1 }
 
 class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
@@ -135,6 +142,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Pages() {
         val ui by model.ui.collectAsState()
+        val plan by model.plan.ui.collectAsState()
         val installs by Installs.state.collectAsState()
         val list = rememberLazyListState()
         val back = remember { Animatable(0f) }
@@ -147,15 +155,19 @@ class MainActivity : ComponentActivity() {
 
         val where = when {
             ui.repo == null -> ":welcome"
-            page.value == SETTINGS -> SETTINGS
+            page.value == SETTINGS || page.value == ADDING -> page.value!!
+            page.value == PLANTING && plan.draft != null -> PLANTING
             else -> page.value?.takeIf { id -> ui.items.any { it.app.id == id } } ?: ""
         }
         LaunchedEffect(ui.repo) { if (ui.repo == null) page.value = null }
+        // from the patches back to where the app was picked
+        val leave = { page.value = if (where != PLANTING) null else plan.draft?.id ?: ADDING }
+        val choose = rememberLazyListState()
         // the page shrinks under the finger while going back
-        PredictiveBackHandler(where != "" && where != ":welcome") { moves ->
+        PredictiveBackHandler(where != "" && where != ":welcome" && !plan.saving && plan.saved == null) { moves ->
             try {
                 moves.collect { back.snapTo(it.progress) }
-                page.value = null
+                leave()
                 scope.launch { back.animateTo(0f, spring(1f, 500f)) }
             } catch (e: CancellationException) {
                 scope.launch { back.animateTo(0f, spring(.7f, 400f)) }
@@ -172,8 +184,9 @@ class MainActivity : ComponentActivity() {
                 AnimatedContent(
                     where,
                     transitionSpec = {
-                        val deeper = initialState == "" || initialState == ":welcome"
-                        if (deeper) (fadeIn(spring(1f, 500f)) + slideInHorizontally(spring(.9f, 420f)) { it / 5 }) togetherWith (fadeOut(spring(1f, 700f)) + scaleOut(targetScale = .96f))
+                        // the button on the first page opens up into the page for adding, so that one doesn't move by itself
+                        if (initialState == "" && targetState == ADDING || initialState == ADDING && targetState == "") fadeIn(spring(1f, 500f)) togetherWith fadeOut(spring(1f, 500f))
+                        else if (depth(targetState) > depth(initialState)) (fadeIn(spring(1f, 500f)) + slideInHorizontally(spring(.9f, 420f)) { it / 5 }) togetherWith (fadeOut(spring(1f, 700f)) + scaleOut(targetScale = .96f))
                         else (fadeIn(spring(1f, 500f)) + scaleIn(spring(.9f, 420f), .96f)) togetherWith (fadeOut(spring(1f, 700f)) + slideOutHorizontally(spring(1f, 420f)) { it / 5 })
                     },
                     label = "page",
@@ -182,9 +195,11 @@ class MainActivity : ComponentActivity() {
                         when (at) {
                             ":welcome" -> Welcome(ui, model)
                             SETTINGS -> Settings(ui, model, { page.value = null }, ::link)
-                            "" -> Home(ui, installs, model, list, { page.value = it }, { page.value = SETTINGS }, ::launch)
+                            "" -> Home(ui, installs, model, list, { page.value = it }, { page.value = SETTINGS }, ::launch, { page.value = ADDING })
+                            ADDING -> Add(ui, plan, model, choose, { page.value = null }, { page.value = PLANTING }, { page.value = it })
+                            PLANTING -> Plant(ui, plan, model, leave) { page.value = it }
                             else -> ui.items.find { it.app.id == at }?.let { i ->
-                                Detail(i, ui, installs[at], model, { page.value = null }, { launch(i) }, { remove(i) }, ::link)
+                                Detail(i, ui, installs[at], model, { page.value = null }, { launch(i) }, { remove(i) }, ::link) { model.plan.edit(i.app); page.value = PLANTING }
                             }
                         }
                     }

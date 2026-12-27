@@ -3,19 +3,26 @@ package pw.digga.relevance.data
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import pw.digga.relevance.BuildConfig
 
 /** A failure whose message can be shown as it is. */
-class Problem(message: String, val code: Int = 0) : Exception(message)
+class Problem(message: String, val code: Int = 0, cause: Throwable? = null) : Exception(message, cause)
 
 object Hosts {
     // a debug build can be pointed at a test server
@@ -54,7 +61,13 @@ fun open(address: String, token: String? = null, accept: String? = null, method:
 }
 
 @Serializable data class User(val login: String, val avatar_url: String = "")
-@Serializable data class Repo(val full_name: String, val topics: List<String> = emptyList(), val default_branch: String = "main")
+@Serializable data class Repo(val full_name: String, val topics: List<String> = emptyList(), val default_branch: String = "main", val permissions: Rights = Rights())
+@Serializable data class Rights(val push: Boolean = false)
+@Serializable data class Ref(val `object`: Sha)
+@Serializable data class Sha(val sha: String = "")
+@Serializable data class Commit(val sha: String = "", val tree: Sha = Sha())
+@Serializable data class Tree(val tree: List<Node> = emptyList())
+@Serializable data class Node(val path: String = "", val type: String = "")
 @Serializable data class Runs(val workflow_runs: List<Run> = emptyList())
 @Serializable
 data class Run(val id: Long, val display_title: String = "", val status: String = "", val conclusion: String? = null, val created_at: String = "") {
@@ -80,7 +93,7 @@ class GitHub(private val token: String?) {
             val c = try {
                 open(url, if (auth) token else null, accept, method, body)
             } catch (e: IOException) {
-                throw Problem("No connection to GitHub.")
+                throw Problem("No connection to GitHub.", cause = e)
             }
             try {
                 when (val code = c.responseCode) {
@@ -114,6 +127,80 @@ class GitHub(private val token: String?) {
         Snapshot(repo, config, states, System.currentTimeMillis())
     }
 
+    private suspend fun repository(repo: String) = json.decodeFromString<Repo>(text("${Hosts.api}/repos/$repo") ?: throw Problem("$repo can't be reached."))
+
+    /** May this account change the store? */
+    suspend fun canEdit(repo: String) = signedIn && repository(repo).permissions.push
+
+    /**
+     * Changes relevance.json in one commit, together with the files that belong to it. The change is worked out again
+     * from the newest file when something else (a build, the website) was saved in between, so that nothing gets lost.
+     */
+    suspend fun change(repo: String, message: String, edit: (config: JsonObject, files: List<String>) -> Change): Change {
+        val git = "${Hosts.api}/repos/$repo/git"
+        val branch = path(repository(repo).default_branch)
+        fun gone(): Nothing = throw Problem("Your account can't change $repo.")
+        val blobs = HashMap<String, String>()
+        repeat(5) { attempt ->
+            val parent = json.decodeFromString<Ref>(text("$git/ref/heads/$branch") ?: gone()).`object`.sha
+            val tree = json.decodeFromString<Commit>(text("$git/commits/$parent") ?: gone()).tree.sha
+            val config = text("${Hosts.api}/repos/$repo/contents/relevance.json?ref=$parent", accept = "application/vnd.github.raw+json") ?: throw Problem("$repo has no relevance.json.")
+            val present = json.decodeFromString<Tree>(text("$git/trees/$tree?recursive=1") ?: gone()).tree.filter { it.type == "blob" }.map { it.path }
+            val change = edit(json.decodeFromString<JsonObject>(config), present)
+            val entries = buildJsonArray {
+                fun entry(path: String, key: String, value: JsonPrimitive) = add(buildJsonObject { put("path", path); put("mode", "100644"); put("type", "blob"); put(key, value) })
+                entry("relevance.json", "content", JsonPrimitive(print(change.config)))
+                for ((name, bytes) in change.files) {
+                    if (bytes == null) {
+                        if (name in present) entry(name, "sha", JsonNull)
+                        continue
+                    }
+                    val blob = blobs[name] ?: json.decodeFromString<Sha>(post("$git/blobs", buildJsonObject { put("content", Base64.getEncoder().encodeToString(bytes)); put("encoding", "base64") }) ?: gone()).sha.also { blobs[name] = it }
+                    entry(name, "sha", JsonPrimitive(blob))
+                }
+            }
+            val next = json.decodeFromString<Sha>(post("$git/trees", buildJsonObject { put("base_tree", tree); put("tree", entries) }) ?: gone()).sha
+            val commit = json.decodeFromString<Sha>(post("$git/commits", buildJsonObject { put("message", message); put("tree", next); put("parents", JsonArray(listOf(JsonPrimitive(parent)))) }) ?: gone()).sha
+            try {
+                post("$git/refs/heads/$branch", buildJsonObject { put("sha", commit); put("force", false) }, "PATCH") ?: gone()
+                return change
+            } catch (e: Problem) {
+                if (e.code != 409 && e.code != 422) throw e
+            }
+            delay(400L * (attempt + 1))
+        }
+        throw Problem("The store kept changing while this was saved. Try it again.")
+    }
+
+    private suspend fun post(url: String, body: JsonObject, method: String = "POST") = text(url, method = method, body = body.toString())
+
+    /** A list of patches: the built-in ones are the same for everyone, the others are kept in the store. */
+    suspend fun index(repo: String, source: PatchSource): PatchIndex? {
+        val t = if (source.builtin) text("${Hosts.raw}/${Hosts.OWN_REPO}/index/${source.id}.json", auth = false, accept = "*/*") else file(repo, ".relevance/index/${source.id}.json")
+        return t?.let { withContext(Dispatchers.Default) { json.decodeFromString<PatchIndex>(it) } }
+    }
+
+    /** What an app's source says about it, read by the website. */
+    suspend fun source(o: Origin): SourceInfo = withContext(Dispatchers.IO) {
+        fun q(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+        val c = try {
+            // the sign-in is only needed to look at GitHub releases
+            open("${Hosts.site}/api/source?type=${o.type}&url=${q(o.url)}", token.takeIf { o.type == "github" })
+        } catch (e: IOException) {
+            throw Problem("No connection to Relevance.")
+        }
+        try {
+            val ok = c.responseCode == 200
+            val body = (if (ok) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
+            if (!ok) throw Problem(runCatching { json.decodeFromString<JsonObject>(body)["error"]?.jsonPrimitive?.content }.getOrNull() ?: "The app couldn't be looked up (${c.responseCode}).", c.responseCode)
+            json.decodeFromString<SourceInfo>(body)
+        } catch (e: IOException) {
+            throw Problem("The connection to Relevance broke off.")
+        } finally {
+            c.disconnect()
+        }
+    }
+
     suspend fun me(): User = json.decodeFromString(text("${Hosts.api}/user") ?: throw Problem("GitHub didn't say who you are."))
 
     /** The user's own repositories that hold a store. */
@@ -134,11 +221,16 @@ class GitHub(private val token: String?) {
         text("${Hosts.api}/repos/$repo/actions/runs/$run/jobs?per_page=50")?.let { json.decodeFromString<Jobs>(it).jobs.flatMap { j -> j.steps }.filter { s -> s.real } } ?: emptyList()
 
     suspend fun build(repo: String, app: String) {
-        val branch = json.decodeFromString<Repo>(text("${Hosts.api}/repos/$repo") ?: throw Problem("$repo can't be reached.")).default_branch
+        val branch = repository(repo).default_branch
         val inputs = JsonObject(mapOf("app" to JsonPrimitive(app), "force" to JsonPrimitive("true"), "trigger" to JsonPrimitive("manual")))
         val body = JsonObject(mapOf("ref" to JsonPrimitive(branch), "inputs" to inputs)).toString()
         text("${Hosts.api}/repos/$repo/actions/workflows/relevance-build.yml/dispatches", method = "POST", body = body)
             ?: throw Problem("The build could not be started: your account can't start builds in $repo.")
+    }
+
+    /** Renews the store page and the F-Droid list. */
+    suspend fun publish(repo: String) {
+        text("${Hosts.api}/repos/$repo/actions/workflows/relevance-publish.yml/dispatches", method = "POST", body = buildJsonObject { put("ref", repository(repo).default_branch) }.toString())
     }
 
     /** Where to get the file of a release, and whether that needs the sign-in (private repositories). */

@@ -2,11 +2,12 @@ package pw.digga.relevance.data
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 /** The parts of shared/types.ts this app reads. Everything unknown is ignored, so newer stores keep working. */
 val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
 
-@Serializable data class Config(val settings: StoreSettings = StoreSettings(), val apps: List<App> = emptyList())
+@Serializable data class Config(val settings: StoreSettings = StoreSettings(), val apps: List<App> = emptyList(), val patchSources: List<PatchSource> = emptyList())
 @Serializable data class StoreSettings(val store: StoreInfo = StoreInfo(), val signing: Signing = Signing())
 @Serializable data class StoreInfo(val title: String = "", val description: String = "")
 @Serializable data class Signing(val fingerprint: String? = null)
@@ -17,6 +18,9 @@ data class App(
     val name: String = id,
     val packageName: String = "",
     val iconUrl: String? = null,
+    val source: AppSource? = null,
+    val patchSourceId: String? = null,
+    val pin: String? = null,
     val tool: String = "none",
     val patches: List<PatchRef> = emptyList(),
     val customPatches: List<CustomPatch> = emptyList(),
@@ -31,7 +35,8 @@ data class App(
     val rebuilt get() = tool != "none" || !customize.name.isNullOrBlank() || !customize.packageName.isNullOrBlank() || customize.icon != null
 }
 
-@Serializable data class PatchRef(val name: String)
+@Serializable data class AppSource(val type: String = "", val url: String = "", val assetPattern: String? = null)
+@Serializable data class PatchRef(val name: String, val options: JsonObject? = null)
 @Serializable data class CustomPatch(val name: String = "", val enabled: Boolean = true)
 @Serializable data class Customize(val name: String? = null, val packageName: String? = null, val icon: IconRef? = null)
 @Serializable data class IconRef(val path: String = "")

@@ -1,9 +1,5 @@
 package pw.digga.relevance.ui
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.Drawable
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.annotation.DrawableRes
@@ -59,8 +55,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.drawable.toBitmap
 import coil3.compose.SubcomposeAsyncImage
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
@@ -68,6 +62,7 @@ import coil3.request.ImageRequest
 import java.time.Instant
 import pw.digga.relevance.data.Hosts
 import pw.digga.relevance.data.Item
+import pw.digga.relevance.install.whole
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalShared = compositionLocalOf<SharedTransitionScope?> { null }
@@ -80,6 +75,20 @@ fun Modifier.flies(key: String): Modifier {
     val shared = LocalShared.current ?: return this
     val page = LocalPage.current ?: return this
     return with(shared) { this@flies.sharedElement(rememberSharedContentState(key), page, boundsTransform = { _, _ -> spring(.82f, 380f) }) }
+}
+
+/** Lets a button open up into a whole page, and close again. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.becomes(key: String, round: Dp = 28.dp): Modifier {
+    val shared = LocalShared.current ?: return this
+    val page = LocalPage.current ?: return this
+    return with(shared) {
+        this@becomes.sharedBounds(
+            rememberSharedContentState(key), page, fadeIn(spring(1f, 600f)), fadeOut(spring(1f, 600f)), boundsTransform = { _, _ -> spring(.86f, 340f) },
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(round)),
+        )
+    }
 }
 
 enum class Tone { MAIN, SOFT, QUIET, WARN }
@@ -126,19 +135,6 @@ fun RoundButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modi
 
 /** MicroG-RE's icon has moved, but stores still have the old address. Same as in shared/companions.ts. */
 private val MICROG_OLD = Regex("^https://raw\\.githubusercontent\\.com/MorpheApp/MicroG-RE/.*/ic_app\\.png$")
-
-/** An app's own icon without the phone's mask, because it gets this app's shape. */
-private fun Drawable.whole(size: Int = 192): Bitmap {
-    if (this !is AdaptiveIconDrawable) return toBitmap(size, size)
-    val edge = size / 4 // the layers are 108 wide, of which 72 are shown
-    return createBitmap(size, size).also { b ->
-        val canvas = Canvas(b)
-        for (layer in listOfNotNull(background, foreground)) {
-            layer.setBounds(-edge, -edge, size + edge, size + edge)
-            layer.draw(canvas)
-        }
-    }
-}
 
 @Composable
 fun AppIcon(i: Item, repo: String, token: String?, size: Dp, modifier: Modifier = Modifier) {

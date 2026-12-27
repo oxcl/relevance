@@ -1,6 +1,7 @@
 package pw.digga.relevance.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -9,6 +10,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +54,7 @@ import pw.digga.relevance.data.Kind
 import pw.digga.relevance.install.Progress
 
 @Composable
-fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, onOpen: () -> Unit, onRemove: () -> Unit, onLink: (String) -> Unit) {
+fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, onOpen: () -> Unit, onRemove: () -> Unit, onLink: (String) -> Unit, onEdit: () -> Unit) {
     val c = C
     val current = i.state.current
     Column(Modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState())) {
@@ -123,8 +125,22 @@ fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, o
             }
             Card {
                 if (ui.login != null) Line(R.drawable.ic_build, if (i.app.id in ui.running) "A build is running" else "Build now", i.app.id !in ui.running) { model.build(i) }
-                Line(R.drawable.ic_open, "Change it on the website") { onLink("${Hosts.site}/apps/${i.app.id}") }
+                if (ui.login != null && ui.canEdit != false) Line(R.drawable.ic_tune, if (i.app.tool == "none") "Add patches" else "Change patches", onClick = onEdit)
+                Line(R.drawable.ic_open, "More on the website") { onLink("${Hosts.site}/apps/${i.app.id}") }
                 if (i.installed != null && i.kind != Kind.FOREIGN) Line(R.drawable.ic_remove, "Remove from this phone", onClick = onRemove)
+                if (ui.login != null && ui.canEdit == true) {
+                    var sure by rememberSaveable { mutableStateOf(false) }
+                    AnimatedContent(sure, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "sure") { asked ->
+                        if (!asked) Line(R.drawable.ic_remove, "Take it out of the store") { sure = true }
+                        else Column(Modifier.padding(6.dp), Arrangement.spacedBy(10.dp)) {
+                            Text("Take ${i.app.title} out of your store? It gets no more updates. A copy on your phone stays, and so do the files on GitHub.", color = c.text2)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Pill("Take it out", { sure = false; model.remove(i) }, tone = Tone.WARN)
+                                Pill("Keep it", { sure = false }, tone = Tone.QUIET)
+                            }
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp).navigationBarsPadding())
         }

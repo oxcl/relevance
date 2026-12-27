@@ -18,6 +18,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import pw.digga.relevance.data.AppState
+import pw.digga.relevance.data.Change
+import pw.digga.relevance.data.Config
 import pw.digga.relevance.data.GitHub
 import pw.digga.relevance.data.Hosts
 import pw.digga.relevance.data.Item
@@ -29,6 +33,8 @@ import pw.digga.relevance.data.Run
 import pw.digga.relevance.data.SignIn
 import pw.digga.relevance.data.Snapshot
 import pw.digga.relevance.data.Step
+import pw.digga.relevance.data.json
+import pw.digga.relevance.data.remove
 import pw.digga.relevance.data.repoFrom
 import pw.digga.relevance.install.Installs
 import pw.digga.relevance.install.Progress
@@ -53,17 +59,21 @@ data class Ui(
     /** Tag of a newer version of this app */
     val own: String? = null,
     val message: String? = null,
+    /** May the account change this store? null until GitHub has said so. */
+    val canEdit: Boolean? = null,
 )
 
 class AppModel(private val app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
-    private var hub = GitHub(prefs.token)
+    var hub = GitHub(prefs.token)
+        private set
     val ui = MutableStateFlow(Ui())
     private var loading: Job? = null
     private var watching: Job? = null
     private var visible = false
 
     val token get() = prefs.token
+    val plan = Plan(app, this)
 
     /** Apps also come and go through F-Droid, the website and Android's settings. */
     private val packages = object : BroadcastReceiver() {
@@ -106,6 +116,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
                 prefs.snapshot = s
                 ui.update { it.copy(snapshot = s, items = app.items(s)) }
                 lookForSelf()
+                lookForRights(repo)
             } catch (e: Problem) {
                 ui.update { it.copy(error = e.message) }
             } finally {
@@ -116,6 +127,11 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun lookForSelf() = runCatching { hub.newerSelf() }.getOrNull()?.let { tag -> ui.update { it.copy(own = tag) } }
+
+    private suspend fun lookForRights(repo: String) {
+        val may = runCatching { hub.canEdit(repo) }.getOrNull() ?: return
+        ui.update { if (it.repo == repo) it.copy(canEdit = may) else it }
+    }
 
     /** Follows running builds while the app is on the screen. Needs a sign-in, because GitHub limits anonymous requests. */
     private fun watch(expect: String? = null) {
@@ -148,16 +164,42 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun build(item: Item) {
+    fun build(item: Item) = build(listOf(item.app.id))
+
+    private fun build(ids: List<String>) {
         val repo = ui.value.repo ?: return
         viewModelScope.launch {
-            try {
-                ui.update { it.copy(running = it.running + (item.app.id to Run(0, status = "queued"))) }
-                hub.build(repo, item.app.id)
-                watch(expect = item.app.id)
+            ui.update { it.copy(running = it.running + ids.associateWith { Run(0, status = "queued") }) }
+            for (id in ids) try {
+                hub.build(repo, id)
             } catch (e: Problem) {
-                ui.update { it.copy(running = it.running - item.app.id, message = e.message) }
+                ui.update { it.copy(running = it.running - id, message = e.message) }
             }
+            watch(expect = ids.lastOrNull { it in ui.value.running })
+        }
+    }
+
+    /** Saves a change of the store, shows it at once, and starts the builds it needs. */
+    suspend fun change(message: String, edit: (JsonObject, List<String>) -> Change): Change {
+        val repo = ui.value.repo ?: throw Problem("No store is open.")
+        val done = hub.change(repo, message, edit)
+        val config = json.decodeFromJsonElement(Config.serializer(), done.config)
+        val before = ui.value.snapshot
+        val s = Snapshot(repo, config, config.apps.associate { it.id to (before?.states?.get(it.id) ?: AppState(it.id)) }, System.currentTimeMillis())
+        prefs.snapshot = s
+        ui.update { it.copy(snapshot = s, items = app.items(s)) }
+        if (done.build.isNotEmpty()) build(done.build)
+        return done
+    }
+
+    fun remove(item: Item) = viewModelScope.launch {
+        val id = item.app.id
+        try {
+            change("relevance: remove $id") { c, files -> remove(c, id, files.filter { it == ".relevance/state/$id.json" || it.startsWith(".relevance/apps/$id/") }) }
+            say("${item.app.title} is no longer in your store.")
+            hub.publish(ui.value.repo ?: return@launch)
+        } catch (e: Problem) {
+            say(e.message!!)
         }
     }
 
@@ -184,9 +226,11 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
                 prefs.repo = repo
                 prefs.told = emptySet()
                 prefs.snapshot = s
-                ui.update { it.copy(repo = repo, snapshot = s, items = app.items(s), stores = null, running = emptyMap()) }
+                ui.update { it.copy(repo = repo, snapshot = s, items = app.items(s), stores = null, running = emptyMap(), canEdit = null) }
+                plan.forget()
                 watch()
                 lookForSelf()
+                lookForRights(repo)
             } catch (e: Problem) {
                 ui.update { it.copy(error = e.message) }
             } finally {
@@ -199,7 +243,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         watching?.cancel()
         prefs.repo = null
         prefs.snapshot = null
-        ui.update { it.copy(repo = null, snapshot = null, items = emptyList(), running = emptyMap(), error = null) }
+        ui.update { it.copy(repo = null, snapshot = null, items = emptyList(), running = emptyMap(), error = null, canEdit = null) }
         if (hub.signedIn) findStores()
     }
 
@@ -267,7 +311,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         prefs.login = null
         prefs.avatar = null
         hub = GitHub(null)
-        ui.update { it.copy(login = null, avatar = null, running = emptyMap(), stores = null) }
+        ui.update { it.copy(login = null, avatar = null, running = emptyMap(), stores = null, canEdit = null) }
     }
 
     fun autoUpdate(on: Boolean) {
