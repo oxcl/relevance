@@ -9,7 +9,7 @@
   import StepNav from '$c/StepNav.svelte';
   import { draft } from '$lib/draft.svelte';
   import { loadIndex, sourceFor, data } from '$lib/store.svelte';
-  import { patchesForPackage, pickTarget, findPatch, sortVersionsDesc, versionsFor, isRecommended, replacesIcon } from '$shared/logic';
+  import { patchesForPackage, pickTarget, findPatch, sortVersionsDesc, versionsFor, isRecommended, renamedPatch, replacesIcon } from '$shared/logic';
   import type { PatchDef, PatchOptionDef, CustomPatch } from '$shared/types';
   import { ripple, scrollArea } from '$lib/ui.svelte';
   import { navigate, router } from '$lib/router.svelte';
@@ -33,6 +33,8 @@
   onMount(async () => {
     if (src) await loadIndex(src);
     loading = false;
+    // the tool changed only the capitals of a name
+    for (const p of app.patches) p.name = findPatch(index, p.name, pkg)?.name ?? p.name;
     if (!app.patches.length && !d.editing && !(d as any).defaultsApplied && !isModules) {
       app.patches = specific.filter(isRecommended).map((p) => ({ name: p.name }));
     }
@@ -131,7 +133,12 @@
         <div class="grow">
           <b>No longer offered by {index?.name} {index?.version}</b>
           {#each missing as m (m.name)}
-            <div class="mrow"><span>{m.name}</span><button class="btn sm soft" onclick={() => (app.patches = app.patches.filter((x) => x.name !== m.name))}>Remove</button></div>
+            {@const now = renamedPatch(index, m.name, pkg)}
+            <div class="mrow" out:slide={{ duration: 220 }}>
+              <span>{m.name}{#if now}<small>Now called “{now.to}”. {now.note}</small>{/if}</span>
+              {#if now}<button class="btn sm light" use:ripple onclick={() => (app.patches = app.patches.map((x) => (x.name === m.name ? { ...x, name: now.to } : x)))}><Icon name="swap_horiz" size={18} /> Use the new one</button>{/if}
+              <button class="btn sm soft" onclick={() => (app.patches = app.patches.filter((x) => x.name !== m.name))}>Remove</button>
+            </div>
           {/each}
         </div>
       </div>
@@ -311,9 +318,30 @@
   }
   .mrow {
     display: flex;
-    justify-content: space-between;
     align-items: center;
     gap: 10px;
+    padding: 6px 0;
+  }
+  .mrow span {
+    flex: 1;
+    min-width: 0;
+  }
+  .mrow small {
+    display: block;
+    margin-top: 2px;
+    line-height: 1.45;
+    opacity: 0.85;
+  }
+  .mrow .btn {
+    flex: none;
+  }
+  @media (max-width: 640px) {
+    .mrow {
+      flex-wrap: wrap;
+    }
+    .mrow span {
+      flex-basis: 100%;
+    }
   }
   .lead {
     margin: 10px 0 0;

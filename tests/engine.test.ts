@@ -276,3 +276,13 @@ test('automatic updates never go back to an older version', async () => {
   expect(wouldDowngrade({ ...st, current: { version: 'nightly-9' } }, 'nightly-10', 'h')).toBe(false);
   expect(attemptKey('1', ['1'], 'a', 'h')).not.toBe(attemptKey('1', [], 'a', 'h'));
 });
+
+test('renamed patches: new capitals are the same patch, other new names are explained', async () => {
+  const { findPatch, missingText } = await import('../shared/logic');
+  const yt = 'com.google.android.youtube';
+  const index = { name: 'Morphe', version: '2.8.0', patches: ['Save to Watch later', 'MicroG support'].map((name) => ({ name, packages: [{ packageName: yt }] })) } as any;
+  expect(findPatch(index, 'Save to watch later', yt)?.name).toBe('Save to Watch later');
+  expect(findPatch(index, 'GmsCore support', yt)).toBeUndefined();
+  expect(missingText(index, ['GmsCore support'], yt)).toContain('now called "MicroG support"');
+  expect(missingText(index, ['Video ads'], yt)).toBe('Patches you picked are no longer offered by Morphe 2.8.0: Video ads.');
+});

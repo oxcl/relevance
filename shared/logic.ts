@@ -90,12 +90,30 @@ export function specificPatches(index: PatchIndex | null | undefined, pkg: strin
 /** Patch names are only unique per package, so always look them up with the package. */
 export function findPatch(index: PatchIndex | null | undefined, name: string, pkg: string): PatchDef | undefined {
   if (!index) return undefined;
-  const same = index.patches.filter((p) => p.name === name);
+  let same = index.patches.filter((p) => p.name === name);
+  // "Save to watch later" once became "Save to Watch later"
+  if (!same.length) same = index.patches.filter((p) => p.name.toLowerCase() === name.toLowerCase());
   return (
     same.find((p) => p.packages?.some((c) => c.packageName === pkg)) ||
     same.find((p) => !p.packages || p.packages.length === 0) ||
     same[0]
   );
+}
+
+/** Patches that got a new name. Not taken over silently: a rename can come with something the owner has to do. */
+const RENAMED: Record<string, { to: string; note: string }> = {
+  'GmsCore support': { to: 'MicroG support', note: 'It now needs MicroG-RE 8, a separate app: install that on your phone before you update, or the app will not start properly.' },
+};
+export function renamedPatch(index: PatchIndex | null | undefined, name: string, pkg: string) {
+  const r = RENAMED[name];
+  return r && !findPatch(index, name, pkg) && findPatch(index, r.to, pkg) ? r : null;
+}
+export function missingText(index: PatchIndex, missing: string[], pkg: string): string {
+  const notes = missing.flatMap((n) => {
+    const r = renamedPatch(index, n, pkg);
+    return r ? [` "${n}" is now called "${r.to}". ${r.note}`] : [];
+  });
+  return `Patches you picked are no longer offered by ${index.name} ${index.version}: ${missing.join(', ')}.${notes.join('')}`;
 }
 
 export function versionsFor(p: PatchDef, pkg: string): string[] | null {

@@ -1,6 +1,6 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import type { AppConfig, Attention, PatchSource, RelevanceConfig } from '../shared/types';
-import { attemptKey, configHash, downgradeText, findPatch, wouldDowngrade } from '../shared/logic';
+import { attemptKey, configHash, downgradeText, findPatch, missingText, wouldDowngrade } from '../shared/logic';
 import { resolveSource, sourceAutoUpdates, getDownload } from '../shared/sources';
 import { chooseTarget, patchSourceFor, sourceDownload, sourceVersions } from './build';
 import { notify, resolveIssues } from './notify';
@@ -73,7 +73,7 @@ export async function checkUpdates(only?: string) {
       if (index) {
         const missing = app.patches.filter((p) => !findPatch(index, p.name, app.packageName)).map((p) => p.name);
         if (missing.length) {
-          const msg = `Patches you picked are no longer offered by ${index.name} ${index.version}: ${missing.join(', ')}`;
+          const msg = missingText(index, missing, app.packageName);
           await hold(cfg, app, 'selection-changed', missing.join(', '), msg, missing);
           continue;
         }

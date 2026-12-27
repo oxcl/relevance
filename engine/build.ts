@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import type { AppConfig, AppState, PatchIndex, PatchSource, RelevanceConfig, ReleaseEntry } from '../shared/types';
-import { attemptKey, configHash, downgradeText, findPatch, needsRebuild, nextVersionCode, pickTarget, sortVersionsDesc, wouldDowngrade, type TargetResult } from '../shared/logic';
+import { attemptKey, configHash, downgradeText, findPatch, missingText, needsRebuild, nextVersionCode, pickTarget, sortVersionsDesc, wouldDowngrade, type TargetResult } from '../shared/logic';
 import { getDownload, resolveSource } from '../shared/sources';
 import {
   BUILTIN_SOURCES,
@@ -233,7 +233,7 @@ export async function plan(appId: string, opts: { force: boolean; trigger: Plan[
   if (index && app.tool !== 'lspatch') {
     const missing = app.patches.filter((p) => !findPatch(index, p.name, app.packageName)).map((p) => p.name);
     if (missing.length) {
-      throw Object.assign(new Error(`Selected patches no longer exist in ${index.name} ${index.version}: ${missing.join(', ')}`), {
+      throw Object.assign(new Error(missingText(index, missing, app.packageName)), {
         attention: 'selection-changed',
       });
     }
@@ -606,8 +606,9 @@ export async function patch(appId: string) {
       if (!b) bundles.push((b = { file, patches: [] }));
       b.patches.push(...(c.patchNames?.length ? c.patchNames : [c.name]).map((name) => ({ name })));
     }
-    const selected = app.patches.map((x) => ({ name: x.name, options: { ...(x.options || {}) } as Record<string, unknown> }));
-    const handled = await brandWithPatches(app, await loadIndex(ps), selected);
+    const index = await loadIndex(ps);
+    const selected = app.patches.map((x) => ({ name: findPatch(index, x.name, app.packageName)?.name ?? x.name, options: { ...(x.options || {}) } as Record<string, unknown> }));
+    const handled = await brandWithPatches(app, index, selected);
     bundles[0].patches.unshift(...selected);
     writeJson(`${WORK}/branding.json`, handled);
     const args = ['-jar', cli, 'patch', ...patchArgs(app.tool, bundles), '--exclusive'];
