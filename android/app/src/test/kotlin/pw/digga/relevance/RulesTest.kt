@@ -44,7 +44,10 @@ class RulesTest {
 
     @Test fun findsThePackage() {
         assertEquals("app.yt", finalPackage(patched, state(5)))
-        assertEquals("my.yt", finalPackage(patched.copy(customize = Customize(packageName = "my.yt")), state(5)))
+        // the name that was built counts, not the one that was asked for: Morphe puts "app.morphe." in front
+        val clone = patched.copy(customize = Customize(packageName = "my.yt"))
+        assertEquals("app.yt", finalPackage(clone, state(5)))
+        assertEquals("my.yt", finalPackage(clone, AppState("yt")))
         assertEquals("com.yt", finalPackage(patched, AppState("yt")))
     }
 

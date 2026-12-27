@@ -84,7 +84,8 @@ fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, g
     val context = LocalContext.current
     val edit = ui.login != null && ui.canEdit != false
     val onEdit = { model.plan.edit(i.app); go(At.PLANTING) }
-    Column(Modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState())) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().background(c.bg).underClock { scroll.moved() }.verticalScroll(scroll)) {
         Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(if (c.dark) c.oliveC.copy(alpha = .55f) else c.oliveC, c.bg)))) {
             Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {

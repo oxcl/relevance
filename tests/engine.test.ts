@@ -300,3 +300,44 @@ test('deleting an app leaves the releases of its duplicates alone', () => {
   expect(isReleaseOf('mapsy-1.0-ab12cd', 'maps', others)).toBe(false);
   expect(isReleaseOf('maps-2-1.2.3-ab12cd', 'maps-2', ['maps'])).toBe(true);
 });
+
+test('a renamed app finds its own resources', async () => {
+  const { renameTable } = await import('../engine/axml');
+  const pkg = (id: number, name: string) => {
+    const b = Buffer.alloc(288);
+    b.writeUInt16LE(0x0200, 0);
+    b.writeUInt16LE(288, 2);
+    b.writeUInt32LE(288, 4);
+    b.writeUInt32LE(id, 8);
+    b.write(name, 12, 'utf16le');
+    return b;
+  };
+  const head = Buffer.alloc(12);
+  head.writeUInt16LE(0x0002, 0);
+  head.writeUInt16LE(12, 2);
+  head.writeUInt32LE(2, 8);
+  const table = Buffer.concat([head, pkg(0x7f, 'app.morphe.android.youtube'), pkg(0x7e, 'com.other')]);
+  table.writeUInt32LE(table.length, 4);
+  const out = renameTable(table, 'app.morphe.android.youtube', 'a.b')!;
+  expect(out).toEqual(Buffer.concat([table.subarray(0, 12), pkg(0x7f, 'a.b'), pkg(0x7e, 'com.other')]));
+  expect(renameTable(table, 'com.missing', 'a.b')).toBeNull();
+});
+
+test('clones are renamed by the patcher, and the store uses the name that came out', async () => {
+  const { brandWithPatches } = await import('../engine/build');
+  const { finalPackage } = await import('../shared/store');
+  const any = (name: string, ...keys: string[]) => ({ name, packages: null, options: keys.map((key) => ({ key })) });
+  const index = { patches: [any('Clone app', 'packageName', 'updatePermissions', 'updateProviders'), any('Change package name', 'Package name', 'Update permissions', 'Update providers'), any('Custom branding')] } as any;
+  const app = { tool: 'morphe', packageName: 'com.google.android.youtube', customize: { packageName: 'com.google.android.youtube.clone' } } as any;
+  // Custom branding has nothing to do here and is left out; the clone must not be lost with it
+  const selected: any[] = [{ name: 'Custom branding', options: {} }];
+  expect((await brandWithPatches(app, index, selected)).packageName).toBe(true);
+  expect(selected).toEqual([{ name: 'Clone app', options: { packageName: 'com.google.android.youtube.clone', updatePermissions: true, updateProviders: true } }]);
+  const other: any[] = [];
+  await brandWithPatches({ ...app, tool: 'revanced' }, index, other);
+  expect(other.map((x) => x.name)).toEqual(['Change package name']);
+  const built = (apk: string) => finalPackage(app, { current: { apk } } as any);
+  expect(built('app.morphe.com.google.android.youtube.clone_1558_ab12cd.apk')).toBe('app.morphe.com.google.android.youtube.clone');
+  expect(built('com.a_b.c_7_0f0f0f.apk')).toBe('com.a_b.c');
+  expect(finalPackage(app, {} as any)).toBe('com.google.android.youtube.clone');
+});

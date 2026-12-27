@@ -130,7 +130,7 @@ private fun Growing(m: Making, onRetry: () -> Unit, onOpen: () -> Unit, onBack: 
     val c = C
     val names = listOf("Make the repository", "Put the build engine in", "Lock the key away", "Turn on GitHub Pages", "Publish the empty store")
     val part by animateFloatAsState(if (m.done) 1f else m.step / 5f, spring(.8f, 60f), label = "part")
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c.oliveC.copy(alpha = if (c.dark) .6f else 1f), c.bg))).verticalScroll(rememberScrollState()).systemBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c.oliveC.copy(alpha = if (c.dark) .6f else 1f), c.bg))).systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(36.dp))
         Sprout({ .12f + part * .88f }, Modifier.size(170.dp))
         AnimatedContent(if (m.done) "Your store is planted" else if (m.problem != null) "Something is in the way" else "Your store is growing", transitionSpec = { (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut()) }, label = "title") {

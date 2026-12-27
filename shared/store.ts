@@ -30,8 +30,9 @@ export function fdroidUrlFor(cfg: RelevanceConfig, fullName: string): string {
   return `${pagesUrlFor(cfg, fullName)}/fdroid/repo${fp ? `?fingerprint=${fp}` : ''}`;
 }
 
+/** What the built app is really called: a patch may change the name that was asked for (Morphe puts "app.morphe." in front). */
 export function finalPackage(app: AppConfig, st: AppState) {
-  return app.customize?.packageName || st.current?.apk.split('_')[0] || app.packageName;
+  return st.current?.apk.match(/^(.+?)(?:_\d+_[0-9a-f]+)?\.apk$/)?.[1] || app.customize?.packageName || app.packageName;
 }
 
 /** Downloads may only point at releases of the very repository the store belongs to. */

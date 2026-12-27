@@ -130,7 +130,7 @@ data class Item(val app: App, val state: AppState, val pkg: String, val installe
 
 /** Same rule as finalPackage in shared/store.ts */
 fun finalPackage(app: App, state: AppState): String =
-    app.customize.packageName?.ifBlank { null } ?: state.current?.apk?.substringBefore('_')?.ifBlank { null } ?: app.packageName
+    state.current?.apk?.let { Regex("^(.+?)(?:_\\d+_[0-9a-f]+)?\\.apk$").find(it)?.groupValues?.get(1) } ?: app.customize.packageName?.ifBlank { null } ?: app.packageName
 
 fun cleanFingerprint(s: String?) = s?.filter { it.isLetterOrDigit() }?.uppercase()?.ifBlank { null }
 

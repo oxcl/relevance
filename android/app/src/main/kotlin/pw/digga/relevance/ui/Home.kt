@@ -114,7 +114,7 @@ fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyLis
         },
     ) {
         LazyColumn(
-            Modifier.fillMaxSize(), list,
+            Modifier.fillMaxSize().underClock { list.moved() }, list,
             contentPadding = PaddingValues(bottom = 104.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         ) {
             item("hero") { Hero(ui, ui.items.filter { it.kind == Kind.UPDATE }, installs, model, list, go) }

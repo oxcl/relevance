@@ -139,7 +139,8 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
     val ready = !same && clash == null && !wrong && plan.lists != null && !target.clash && gone.isEmpty() && plan.sourceProblem == null && (d.source == null || count > 0) && !(plan.asking && d.was == null)
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        LazyColumn(Modifier.fillMaxSize().imePadding(), rememberLazyListState(), contentPadding = PaddingValues(bottom = 200.dp)) {
+        val list = rememberLazyListState()
+        LazyColumn(Modifier.fillMaxSize().underClock { list.moved() }.imePadding(), list, contentPadding = PaddingValues(bottom = 200.dp)) {
             item("head") {
                 Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(c.oliveC.copy(alpha = if (c.dark) .55f else 1f), c.bg)))) {
                     Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -244,7 +245,7 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
         }
 
         // the vine along the bottom grows a leaf for the patches that are on
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(0f to c.bg.copy(alpha = 0f), .22f to c.bg.copy(alpha = .97f), 1f to c.bg)).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 14.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fadesAbove().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 14.dp)) {
             AnimatedVisibility(plan.saveProblem != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Notice("It couldn't be saved", plan.saveProblem, Modifier.padding(bottom = 10.dp), c.errorC, c.error, R.drawable.ic_error)
             }

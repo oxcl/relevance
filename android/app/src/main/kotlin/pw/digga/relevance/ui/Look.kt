@@ -10,11 +10,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -42,9 +40,11 @@ private val Dark = Palette(
 private val LocalPalette = staticCompositionLocalOf { Light }
 val C: Palette @Composable get() = LocalPalette.current
 
-@OptIn(ExperimentalTextApi::class)
-private fun weight(w: Int) = Font(R.font.figtree, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-private val Figtree = FontFamily(weight(400), weight(500), weight(600), weight(700), weight(800))
+// One file for each weight: some phones ignore the weight axis of a variable font and draw everything thin.
+private val Figtree = FontFamily(
+    Font(R.font.figtree_regular, FontWeight.Normal), Font(R.font.figtree_semibold, FontWeight.SemiBold),
+    Font(R.font.figtree_bold, FontWeight.Bold), Font(R.font.figtree_extrabold, FontWeight.ExtraBold),
+)
 
 object T {
     private val base = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp)

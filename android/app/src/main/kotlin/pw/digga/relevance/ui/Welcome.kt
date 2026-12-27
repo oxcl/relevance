@@ -92,7 +92,7 @@ fun Welcome(ui: Ui, model: AppModel, onNew: () -> Unit) {
         AnimatedVisibility(typing, enter = expandVertically() + fadeIn()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    address, { address = it }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text("Store address or owner/name") }, singleLine = true, shape = RoundedCornerShape(20.dp),
+                    address, { if ('\n' in it) { address = it.replace("\n", "").trim(); open() } else address = it }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text("Store address or owner/name") }, maxLines = 4, shape = RoundedCornerShape(20.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
                     keyboardActions = KeyboardActions(onGo = { open() }),
                     colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = c.outline, focusedBorderColor = c.olive, focusedLabelColor = c.olive),

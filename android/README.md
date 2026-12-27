@@ -15,6 +15,9 @@ logs) and to the hosts that app icons and linked APKs come from.
 **Checks before an install:** the address belongs to the store's releases, the checksum matches, the package is the expected
 one, and rebuilt apps carry the store's key. If one fails, nothing is installed and the app says why.
 
+**Downloads are kept** (`Downloads.kt`): the same version is never loaded twice, and a download that broke off goes on where it
+stopped. The checksum is checked again before every install. At most 1 GB, the files unused for longest go first.
+
 **Updates without a question** need Android 12 and an app that was installed by Relevance. They run on Wi-Fi.
 
 **Sign-in:** the app makes a secret and sends only its hash to `/api/auth/login?challenge=`. The server returns GitHub's code

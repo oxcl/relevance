@@ -50,7 +50,7 @@ object Hosts {
 }
 
 /** Opens an address and follows redirects itself, so that the token never reaches another host. */
-fun open(address: String, token: String? = null, accept: String? = null, method: String = "GET", body: String? = null, type: String = "application/json", file: File? = null, onSent: (Long) -> Unit = {}): HttpURLConnection {
+fun open(address: String, token: String? = null, accept: String? = null, method: String = "GET", body: String? = null, type: String = "application/json", file: File? = null, from: Long = 0, onSent: (Long) -> Unit = {}): HttpURLConnection {
     var url = URL(address)
     val first = url.host
     repeat(6) {
@@ -61,6 +61,7 @@ fun open(address: String, token: String? = null, accept: String? = null, method:
         c.readTimeout = 30_000
         c.requestMethod = method
         c.setRequestProperty("User-Agent", "Relevance-Android/${BuildConfig.VERSION_NAME}")
+        if (from > 0) c.setRequestProperty("Range", "bytes=$from-")
         accept?.let { a -> c.setRequestProperty("Accept", a) }
         if (token != null && url.host == first) c.setRequestProperty("Authorization", "Bearer $token")
         if (body != null) {

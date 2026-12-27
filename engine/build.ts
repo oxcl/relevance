@@ -35,7 +35,7 @@ import {
   writeJson,
 } from './util';
 import { notify } from './notify';
-import { editManifest } from './axml';
+import { editManifest, renameTable } from './axml';
 import { apkpureDownload, apkpureVersions, runsOn64Bit } from './apkpure';
 import { apkpurePage } from '../shared/sources';
 
@@ -477,13 +477,13 @@ export async function brandWithPatches(app: AppConfig, index: PatchIndex | null,
   const fg = c.icon?.path?.replace(/\.png$/, '-fg.png');
   const canIcon = Boolean(c.icon && iconKey && fg && existsSync(fg));
   // only pull the patch in when the user didn't pick it if it can carry the icon (otherwise it would swap in the patcher's icon)
-  const chosen = selected.some((x) => x.name === 'Custom branding');
+  let chosen = selected.some((x) => x.name === 'Custom branding');
   const appIconKey = opts.find((o) => /^appIcon$/i.test(o.key))?.key;
   // selected without a custom icon or name: all it would do is swap in the patcher's logo
   if (brand && chosen && !canIcon && !appIconKey && !(c.name && nameKey)) {
     selected.splice(selected.findIndex((x) => x.name === 'Custom branding'), 1);
     info('Skipping Custom branding: without a custom name or icon it would only replace the app icon');
-    return done;
+    chosen = false;
   }
   if (brand && chosen && !canIcon && !appIconKey) warn('Custom branding replaces the app icon with the patcher\'s own; set an icon under Name & icon to choose it yourself');
   // selected without a custom icon: keep the app's own icon instead of the patcher's branding
@@ -526,10 +526,11 @@ export async function brandWithPatches(app: AppConfig, index: PatchIndex | null,
     branded.options[nameKey] = label;
     info(`Custom branding: keeping the original name "${label}"`);
   }
-  const pkgPatch = c.packageName && c.packageName !== app.packageName ? findPatch(index, 'Change package name', app.packageName) : null;
+  // the patchers' own patches also know what their other patches need: Morphe's MicroG sign-in only works with its names
+  const pkgPatch = c.packageName && c.packageName !== app.packageName ? findPatch(index, app.tool === 'morphe' ? 'Clone app' : 'Change package name', app.packageName) : null;
   const pkgKey = pkgPatch?.options?.find((o) => /package/i.test(o.key))?.key;
   if (pkgPatch && pkgKey) {
-    const s = select('Change package name');
+    const s = select(pkgPatch.name);
     s.options[pkgKey] = c.packageName;
     for (const o of pkgPatch.options || []) if (/providers|permissions/i.test(o.key) && s.options[o.key] === undefined) s.options[o.key] = true;
     done.packageName = true;
@@ -622,6 +623,12 @@ export async function patch(appId: string) {
     ok(`All ${wanted.length} patches applied`);
   }
   if (!existsSync(out)) throw new Error('Patching produced no APK');
+  const wish = app.customize?.packageName;
+  if (wish && readJson<Branding>(`${WORK}/branding.json`, {}).packageName) {
+    const got = (await apkInfo(out)).packageName;
+    if (got === app.packageName) throw new Error(`The app is still called ${got}, not ${wish}`);
+    if (got !== wish) info(`The package is called ${got}: the patches need it that way for the Google sign-in`);
+  }
   ok(`Patched APK ready (${(statSync(out).size / 1048576).toFixed(1)} MB)`);
   copyFileSync(out, `${WORK}/current.apk`);
   writeJson(`${WORK}/patched.json`, { patchVersion: p.patchVersion });
@@ -701,6 +708,17 @@ async function editCompiled(change: Parameters<typeof editManifest>[1]) {
   const r = editManifest(readFileSync(`${tmp}/AndroidManifest.xml`), change);
   writeFileSync(`${tmp}/AndroidManifest.xml`, r.bytes);
   await run('zip', ['-q', apk, 'AndroidManifest.xml'], { cwd: tmp, quiet: true });
+  if (change.packageName && change.packageName !== r.oldPackage) {
+    const table = `${tmp}/resources.arsc`;
+    await run('python3', ['-I', '-c', 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);n="resources.arsc";open(sys.argv[2],"wb").write(z.read(n) if n in z.namelist() else b"")', apk, table], { quiet: true });
+    const renamed = statSync(table).size ? renameTable(readFileSync(table), r.oldPackage, change.packageName) : null;
+    if (renamed) {
+      writeFileSync(table, renamed);
+      // Android only reads an uncompressed table
+      await run('zip', ['-q', '-0', apk, 'resources.arsc'], { cwd: tmp, quiet: true });
+      r.changes.push('resources moved to the new package name');
+    }
+  }
   for (const ch of r.changes) ok(ch.charAt(0).toUpperCase() + ch.slice(1));
   return apkInfo(apk);
 }
@@ -800,6 +818,8 @@ export async function customize(appId: string) {
     await run('java', ['-jar', apktool, 'b', '-o', `${WORK}/customized.apk`, dec]);
   }
   copyFileSync(`${WORK}/customized.apk`, `${WORK}/current.apk`);
+  // apktool puts the old name back when an app was renamed before
+  if (c.packageName && (await apkInfo(`${WORK}/current.apk`)).packageName !== c.packageName) await editCompiled({ packageName: c.packageName });
   ok('Customized APK ready');
 }
 

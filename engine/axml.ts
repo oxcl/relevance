@@ -322,3 +322,27 @@ export function readManifest(input: Buffer) {
   });
   return { packageName: pkg, label, versionCode };
 }
+
+/**
+ * Give the resource table the app's new package name. Apps look their own resources up by it
+ * (getIdentifier(name, type, getPackageName())), which finds nothing when only the manifest was renamed.
+ * Returns null when the table has no package of the old name.
+ */
+export function renameTable(input: Buffer, oldPkg: string, newPkg: string): Buffer | null {
+  if (input.length < 12 || input.readUInt16LE(0) !== 0x0002) throw new Error('Not a resource table');
+  if (newPkg.length > 127) throw new Error(`The package name ${newPkg} is too long`);
+  const b = Buffer.from(input);
+  let n = 0;
+  for (let o = b.readUInt16LE(2); o + 8 <= b.length; ) {
+    const size = b.readUInt32LE(o + 4);
+    if (size < 8) throw new Error('Damaged resource table');
+    // ResTable_package: id, then the name as 128 UTF-16 characters
+    if (b.readUInt16LE(o) === 0x0200 && b.toString('utf16le', o + 12, o + 268).split('\0')[0] === oldPkg) {
+      b.fill(0, o + 12, o + 268);
+      b.write(newPkg, o + 12, 'utf16le');
+      n++;
+    }
+    o += size;
+  }
+  return n ? b : null;
+}

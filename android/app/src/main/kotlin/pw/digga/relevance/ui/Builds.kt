@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,7 +108,8 @@ fun Builds(ui: Ui, model: AppModel, onBack: () -> Unit, go: (String) -> Unit) {
     }
     val kinds = listOf(null, "build", "publish", "updates")
     val shown = remember(runs, filter) { runs.orEmpty().filter { kinds[filter] == null || it.kind == kinds[filter] } }
-    LazyColumn(Modifier.fillMaxSize().background(c.bg), contentPadding = PaddingValues(bottom = 40.dp)) {
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().background(c.bg).underClock { list.moved() }, list, contentPadding = PaddingValues(bottom = 40.dp)) {
         item("head") { PageHead("Builds", "What GitHub does for your store", onBack, c.plumC) }
         if (ui.canEdit != false && ui.login != null) item("do") {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(16.dp, 6.dp), Arrangement.spacedBy(10.dp)) {
@@ -231,7 +233,8 @@ fun RunPage(id: Long, ui: Ui, model: AppModel, onBack: () -> Unit, go: (String) 
     fun isOpen(s: String) = open[s] ?: state(s).let { it.first == "in_progress" || it.second == "failure" }
 
     val good = done && run?.conclusion == "success"
-    LazyColumn(Modifier.fillMaxSize().background(c.bg), contentPadding = PaddingValues(bottom = 40.dp)) {
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().background(c.bg).underClock { list.moved() }, list, contentPadding = PaddingValues(bottom = 40.dp)) {
         item("head") {
             Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf((if (good) c.oliveC else if (done) c.terraC else c.plumC).copy(alpha = if (c.dark) .6f else 1f), c.bg))).statusBarsPadding().padding(16.dp, 8.dp)) {
                 RoundButton(R.drawable.ic_back, "Back", onBack)

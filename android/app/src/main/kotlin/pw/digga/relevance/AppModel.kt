@@ -215,12 +215,14 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The store whose build engine is known to be the newest one */
+    /** The store whose build engine was the newest one, and when that was looked up */
     private var current: String? = null
+        set(v) { field = v; lookedAt = android.os.SystemClock.elapsedRealtime() }
+    private var lookedAt = 0L
 
     /** The files of a newer build engine, when the store still has an old one. The website does the same. */
     private suspend fun engine(repo: String): Map<String, ByteArray?> {
-        if (current == repo) return emptyMap()
+        if (current == repo && android.os.SystemClock.elapsedRealtime() - lookedAt < 5 * 60_000) return emptyMap()
         val have = hub.file(repo, ".relevance/engine.version")?.trim()
         // without the website the old engine does it too
         val newest = runCatching { hub.server().engineVersion }.getOrNull()?.ifBlank { null } ?: return emptyMap()

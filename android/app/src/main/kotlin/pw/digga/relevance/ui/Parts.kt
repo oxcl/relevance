@@ -26,6 +26,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -48,8 +50,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -64,12 +68,14 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -81,6 +87,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -264,7 +271,8 @@ fun WhileShown(vararg keys: Any?, work: suspend CoroutineScope.() -> Unit) {
 fun Page(title: String, text: String?, onBack: () -> Unit, color: Color = C.oliveC, foot: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = C
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxSize().underClock { scroll.moved() }.verticalScroll(scroll).imePadding()) {
             PageHead(title, text, onBack, color)
             Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), content = content)
             Spacer(Modifier.height(if (foot != null) 130.dp else 28.dp).navigationBarsPadding())
@@ -284,11 +292,33 @@ fun PageHead(title: String, text: String?, onBack: () -> Unit, color: Color = C.
     }
 }
 
+/** Fades out what scrolls below the clock, so both can be read. */
+@Composable
+fun Modifier.underClock(scrolled: () -> Boolean): Modifier {
+    val bg = C.bg
+    val bar = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    val there by remember { derivedStateOf(scrolled) }
+    val strong = animateFloatAsState(if (there) 1f else 0f, spring(1f, 400f), label = "clock")
+    return drawWithContent {
+        drawContent()
+        val end = bar + 18.dp.toPx()
+        if (strong.value > 0f && bar > 0f) drawRect(Brush.verticalGradient(0f to bg, bar / end to bg.copy(alpha = .94f), 1f to bg.copy(alpha = 0f), endY = end), size = Size(size.width, end), alpha = strong.value)
+    }
+}
+fun ScrollState.moved() = value > 24
+fun LazyListState.moved() = firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 24
+
+/** The page fades out completely above what stays at the lower edge. */
+@Composable
+fun Modifier.fadesAbove(): Modifier {
+    val bg = C.bg
+    return drawBehind { drawRect(Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg), 0f, 28.dp.toPx())) }
+}
+
 /** What stays at the lower edge, over a page that fades out below it */
 @Composable
 fun Foot(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val c = C
-    Column(modifier.fillMaxWidth().background(Brush.verticalGradient(0f to c.bg.copy(alpha = 0f), .22f to c.bg.copy(alpha = .97f), 1f to c.bg)).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 30.dp, bottom = 14.dp), content = content)
+    Column(modifier.fillMaxWidth().fadesAbove().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 30.dp, bottom = 14.dp), content = content)
 }
 
 @Composable

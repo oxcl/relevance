@@ -19,7 +19,6 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -103,8 +102,12 @@ class InstallWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                     Installs.set(id, Progress.Waiting)
                     Result.retry()
                 }
-                else -> fail("The download broke off. Try it again.")
+                else -> fail("The download broke off. Try again, it goes on where it stopped.")
             }
+        } catch (e: RuntimeException) {
+            // such as a phone that forbids installs: say so instead of waiting forever
+            android.util.Log.w("relevance", e)
+            fail("This phone didn't start the install. ${e.message.orEmpty()}".trim())
         }
     }
 
@@ -134,44 +137,22 @@ class InstallWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
     private suspend fun load(url: String, token: String?, size: Long, sha256: String?, pkg: String, signer: String?) = withContext(Dispatchers.IO) {
         if (sha256 == null && signer == null) throw Problem("This version has neither a checksum nor a known key, so it can't be checked. Build it again.")
-        val dir = File(applicationContext.cacheDir, "apk").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val file = File(dir, "app.apk")
-        try {
-            val sum = MessageDigest.getInstance("SHA-256")
-            val c = open(url, token, "application/octet-stream")
-            if (c.responseCode != 200) throw Problem("GitHub didn't give out the file (${c.responseCode}).")
-            val total = c.contentLengthLong.takeIf { it > 0 } ?: size
-            var done = 0L
-            var shown = -1
-            c.inputStream.use { from ->
-                file.outputStream().use { to ->
-                    val b = ByteArray(1 shl 16)
-                    while (true) {
-                        ensureActive()
-                        val n = from.read(b)
-                        if (n < 0) break
-                        to.write(b, 0, n)
-                        sum.update(b, 0, n)
-                        done += n
-                        val now = if (total > 0) (done * 200 / total).toInt() else 0
-                        if (now != shown) {
-                            shown = now
-                            Installs.set(id, Progress.Loading((now / 200f).coerceIn(0f, 1f)))
-                        }
-                    }
-                }
+        val file = Downloads(File(applicationContext.cacheDir, "apk")).get(url, token, size, sha256, { Installs.set(id, Progress.Loading(it)) }, { Installs.set(id, Progress.Checking) })
+        val wrong = applicationContext.archive(file.path).let { info ->
+            when {
+                info == null -> "The downloaded file is not a working app."
+                info.packageName != pkg -> "The file contains another app (${info.packageName}), so it was not installed."
+                signer != null && info.signer() != signer -> "The file is signed with another key than the store's, so it was not installed."
+                else -> null
             }
-            Installs.set(id, Progress.Checking)
-            val got = sum.digest().joinToString("") { "%02x".format(it) }
-            if (sha256 != null && !got.equals(sha256, ignoreCase = true)) throw Problem("The downloaded file isn't the one the store published, so it was not installed.")
-            val info = applicationContext.archive(file.path) ?: throw Problem("The downloaded file is not a working app.")
-            if (info.packageName != pkg) throw Problem("The file contains another app (${info.packageName}), so it was not installed.")
-            if (signer != null && info.signer() != signer) throw Problem("The file is signed with another key than the store's, so it was not installed.")
-            commit(file, pkg)
-        } finally {
-            file.delete()
         }
+        if (wrong != null) {
+            file.delete()
+            throw Problem(wrong)
+        }
+        ensureActive()
+        // the file stays: whoever says no to Android's question, or removes the app, doesn't have to download it again
+        commit(file, pkg)
     }
 
     private fun commit(file: File, pkg: String) {

@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -65,9 +67,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -254,22 +261,55 @@ fun PickIcon(pkg: String, name: String, url: String?, file: ByteArray?, size: Dp
     }
 }
 
+/** Text of one line in meaning, but it takes as many lines as it needs: all of it can be read while it's written. */
 @Composable
 fun Field(value: String, set: (String) -> Unit, hint: String, @DrawableRes icon: Int, modifier: Modifier = Modifier, clear: Boolean = false, back: Color = C.surface, number: Boolean = false, lines: Int = 1, sentences: Boolean = false, secret: Boolean = false) {
     val c = C
     val focus = LocalFocusManager.current
+    val one = lines == 1
     BasicTextField(
-        value, set, modifier.fillMaxWidth().semantics { contentDescription = hint }, textStyle = T.body.copy(fontSize = 16.sp, color = c.text), singleLine = lines == 1, maxLines = lines, cursorBrush = SolidColor(c.olive),
-        keyboardOptions = KeyboardOptions(if (sentences) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, autoCorrectEnabled = sentences, keyboardType = if (secret) androidx.compose.ui.text.input.KeyboardType.Password else if (number) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Text, imeAction = if (lines == 1) ImeAction.Done else ImeAction.Default),
-        keyboardActions = KeyboardActions { focus.clearFocus() }, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        value,
+        { t ->
+            if (!one || '\n' !in t) set(t)
+            else if (t.replace("\n", "") == value) focus.clearFocus() // Enter on a real keyboard
+            else set(t.trim().replace(Regex("\\s*\n\\s*"), " "))
+        },
+        modifier.fillMaxWidth().semantics { contentDescription = hint }, textStyle = T.body.copy(fontSize = 16.sp, color = c.text), singleLine = secret, maxLines = if (secret) 1 else if (one) 6 else lines.coerceAtLeast(6), cursorBrush = SolidColor(c.olive),
+        keyboardOptions = KeyboardOptions(if (sentences) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, autoCorrectEnabled = sentences, keyboardType = if (secret) KeyboardType.Password else if (number) KeyboardType.Decimal else KeyboardType.Text, imeAction = if (one) ImeAction.Done else ImeAction.Default),
+        keyboardActions = KeyboardActions { focus.clearFocus() }, visualTransformation = if (secret) PasswordVisualTransformation() else if (sentences) VisualTransformation.None else Breaks,
     ) { inner ->
-        Row(Modifier.clip(RoundedCornerShape(26.dp)).background(back).height(if (lines == 1) 54.dp else 110.dp).padding(18.dp, if (lines == 1) 0.dp else 16.dp, 5.dp, 0.dp), Arrangement.spacedBy(12.dp), if (lines == 1) Alignment.CenterVertically else Alignment.Top) {
-            Icon(painterResource(icon), null, Modifier.size(21.dp), c.muted)
-            Box(Modifier.weight(1f)) {
-                if (value.isEmpty()) Text(hint, style = T.body.copy(fontSize = 16.sp), color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            Modifier.clip(RoundedCornerShape(26.dp)).background(back).animateContentSize(spring(.8f, 500f)).heightIn(min = if (one) 54.dp else 110.dp).padding(start = 18.dp, end = 5.dp),
+            Arrangement.spacedBy(12.dp), if (one) Alignment.CenterVertically else Alignment.Top,
+        ) {
+            Icon(painterResource(icon), null, Modifier.padding(top = if (one) 0.dp else 16.dp).size(21.dp), c.muted)
+            Box(Modifier.weight(1f).padding(top = if (one) 14.dp else 16.dp, bottom = if (one) 14.dp else 16.dp, end = if (clear) 0.dp else 13.dp)) {
+                if (value.isEmpty()) Text(if (sentences) hint else hint.replace(Regex("(?<=[./])(?=\\S)"), "\u200B"), style = T.body.copy(fontSize = 16.sp), color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 inner()
             }
-            AnimatedVisibility(clear && value.isNotEmpty(), enter = scaleIn(spring(.5f, 500f)) + fadeIn(), exit = scaleOut() + fadeOut()) { RoundButton(R.drawable.ic_close, "Clear", { set("") }, back = Color.Transparent) }
+            // its place is kept free, so the text doesn't jump when it appears
+            if (clear) Box(Modifier.size(44.dp), Alignment.Center) {
+                androidx.compose.animation.AnimatedVisibility(value.isNotEmpty(), enter = scaleIn(spring(.5f, 500f)) + fadeIn(), exit = scaleOut() + fadeOut()) { RoundButton(R.drawable.ic_close, "Clear", { set("") }, back = Color.Transparent) }
+            }
         }
+    }
+}
+
+/** Lets addresses and package names go on in the next line after a dot or a slash, not in the middle of a word. */
+private object Breaks : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val shown = StringBuilder()
+        val to = IntArray(text.length + 1)
+        val from = ArrayList<Int>()
+        text.text.forEachIndexed { i, ch ->
+            to[i] = shown.length
+            shown.append(ch); from += i
+            if (ch == '.' || ch == '/') { shown.append('\u200B'); from += i + 1 }
+        }
+        to[text.length] = shown.length; from += text.length
+        return TransformedText(AnnotatedString(shown.toString()), object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = to[offset]
+            override fun transformedToOriginal(offset: Int) = from[offset]
+        })
     }
 }
