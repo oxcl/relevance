@@ -24,11 +24,14 @@ import android.text.TextWatcher;
 import android.text.format.DateUtils;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -41,22 +44,20 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Where the filter is set up, and where every decision can be seen. */
 public final class FilterActivity extends Activity {
-    private static final String KEYS_PAGE = "https://dash.cloudflare.com/?to=/:account/ai/workers-ai";
+    private static final String KEYS_PAGE = "https://openrouter.ai/settings/keys";
     private static final Pattern VIDEO = Pattern.compile("(?:v=|youtu\\.be/|shorts/|live/|embed/)([\\w-]{11})");
-    private static final Pattern ACCOUNT = Pattern.compile("[0-9a-f]{32}");
 
     private Art art;
     private Art.Gate gate;
     private Art.Toggle toggle;
     private TextView status, saved, connection, tryResult, connect, change, check;
-    private EditText rule, account, token, link;
+    private EditText rule, key, link;
     private LinearLayout page, list, keys, ruleCard, keyCard;
     private Art.Meter tryMeter;
     private final Set<String> seen = new HashSet<>();
@@ -168,7 +169,7 @@ public final class FilterActivity extends Activity {
             }
         });
         ruleCard.addView(rule, below(12));
-        ruleCard.addView(text("Clef compares this with the title and channel of each video you play. You can also say what to leave out: “Everything except celebrity gossip”.", 13, art.soft, false), below(10));
+        ruleCard.addView(text("Jev compares this with the title and channel of each video you play. You can also say what to leave out: “Everything except celebrity gossip”.", 13, art.soft, false), below(10));
         page.addView(ruleCard, below(4));
     }
 
@@ -176,7 +177,7 @@ public final class FilterActivity extends Activity {
         keyCard = card();
         LinearLayout top = row();
         LinearLayout words = column();
-        words.addView(text("Cloudflare", 17, art.ink, true));
+        words.addView(text("OpenRouter", 17, art.ink, true));
         connection = text("", 13, art.soft, false);
         words.addView(connection);
         top.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
@@ -186,20 +187,24 @@ public final class FilterActivity extends Activity {
         keyCard.addView(top);
 
         keys = column();
-        keys.addView(text("Open Workers AI at Cloudflare, tap “Use REST API” and create a token. The account ID is on the same page.", 14, art.soft, false), below(8));
-        TextView get = button("Open Cloudflare", false);
+        keys.addView(text("Jev runs at OpenRouter. Create a key there and paste it here. It needs a little credit: one dollar is enough for tens of thousands of videos.", 14, art.soft, false), below(8));
+        TextView get = button("Open OpenRouter", false);
         get.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(KEYS_PAGE))));
         LinearLayout.LayoutParams wrap = below(10);
         wrap.width = -2;
         keys.addView(get, wrap);
-        account = field("Account ID", true);
-        account.setText(Store.account());
-        keys.addView(account, below(12));
-        token = field("API token", true);
-        token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        token.setTypeface(Typeface.DEFAULT); // password fields are monospaced otherwise
-        token.setText(Store.token());
-        keys.addView(token, below(8));
+        key = field("API key, starts with sk-or-", true);
+        key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setTypeface(Typeface.DEFAULT); // password fields are monospaced otherwise
+        key.setText(Store.key());
+        key.setImeOptions(EditorInfo.IME_ACTION_GO); // the keyboard covers the button
+        key.setOnEditorActionListener((v, action, event) -> {
+            if (event != null && event.getAction() != KeyEvent.ACTION_DOWN) return true;
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(v.getWindowToken(), 0);
+            if (connect.isEnabled()) connect();
+            return true;
+        });
+        keys.addView(key, below(12));
         connect = button("Connect", true);
         connect.setOnClickListener(v -> connect());
         keys.addView(connect, below(12));
@@ -271,7 +276,7 @@ public final class FilterActivity extends Activity {
             return;
         } else if (!Store.connected()) {
             openKeys(true);
-            missing(keyCard, account);
+            missing(keyCard, key);
             return;
         } else Store.set("enabled", true);
         toggle.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
@@ -313,24 +318,20 @@ public final class FilterActivity extends Activity {
     }
 
     private void connect() {
-        String a = account.getText().toString().trim().toLowerCase(Locale.ROOT), t = token.getText().toString().trim();
-        if (!ACCOUNT.matcher(a).matches()) {
-            connection(art.out, "The account ID has 32 letters and digits");
-            missing(keyCard, account);
-            return;
-        }
-        if (t.isEmpty()) {
-            connection(art.out, "The token is missing");
-            missing(keyCard, token);
+        String k = key.getText().toString().trim();
+        // other keys, such as one from Cloudflare, are not sent to OpenRouter
+        if (!k.startsWith("sk-or-")) {
+            connection(art.out, k.isEmpty() ? "The key is missing" : "A key from OpenRouter starts with sk-or-");
+            missing(keyCard, key);
             return;
         }
         saveRule();
-        busy(connect, true, "Asking Clef…");
+        busy(connect, true, "Asking Jev…");
         background(() -> {
             String problem = null;
             try {
-                Clef.ask("Learn Python - Full Course for Beginners", "freeCodeCamp.org", "Videos about programming", a, t);
-            } catch (Clef.Problem p) {
+                Jev.ask("Learn Python - Full Course for Beginners", "freeCodeCamp.org", "Videos about programming", k);
+            } catch (Jev.Problem p) {
                 problem = p.getMessage();
             }
             String why = problem;
@@ -340,7 +341,7 @@ public final class FilterActivity extends Activity {
                     connection(art.out, why);
                     return;
                 }
-                Store.connect(a, t);
+                Store.connect(k);
                 // it was set up to be used
                 Store.set("enabled", true);
                 openKeys(false);
@@ -355,7 +356,7 @@ public final class FilterActivity extends Activity {
         String s = link.getText().toString().trim();
         Matcher m = VIDEO.matcher(s);
         String id = m.find() ? m.group(1) : s.matches("[\\w-]{11}") ? s : null;
-        String wrong = id == null ? "This isn't a link to a YouTube video." : Store.rule().isEmpty() ? "Write down first what belongs in your history." : !Store.connected() ? "Connect Cloudflare first." : null;
+        String wrong = id == null ? "This isn't a link to a YouTube video." : Store.rule().isEmpty() ? "Write down first what belongs in your history." : !Store.connected() ? "Connect OpenRouter first." : null;
         if (wrong != null) {
             result(wrong, art.out, -1);
             return;
@@ -364,9 +365,9 @@ public final class FilterActivity extends Activity {
         background(() -> {
             Entry e = new Entry(id);
             try {
-                Clef.describe(e);
-                e.score = Clef.ask(e.title, e.channel, Store.rule(), Store.account(), Store.token());
-            } catch (Clef.Problem p) {
+                Jev.describe(e);
+                e.score = Jev.ask(e.title, e.channel, Store.rule(), Store.key());
+            } catch (Jev.Problem p) {
                 e.problem = p.getMessage();
             }
             show(() -> {
@@ -397,7 +398,7 @@ public final class FilterActivity extends Activity {
         }
         status.setText(on ? (all.isEmpty() ? "On. The next video you play is the first to be checked." : kept + " kept, " + out + " left out")
                 : Store.rule().isEmpty() ? "Off. Start by writing down what you want to see."
-                : !Store.connected() ? "Off. Connect Cloudflare to switch it on."
+                : !Store.connected() ? "Off. Connect OpenRouter to switch it on."
                 : "Off. Everything you play goes into your history.");
         if (toggle.isSelected() != on) {
             toggle.set(on, animate);
@@ -405,7 +406,7 @@ public final class FilterActivity extends Activity {
         }
         list.removeAllViews();
         if (all.isEmpty()) {
-            TextView none = text("Videos appear here as you play them, with what was decided and how sure Clef was.", 14, art.soft, false);
+            TextView none = text("Videos appear here as you play them, with what was decided and how sure Jev was.", 14, art.soft, false);
             none.setPadding(art.px(4), art.px(4), art.px(4), 0);
             list.addView(none);
         }

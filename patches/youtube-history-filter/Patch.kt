@@ -112,7 +112,7 @@ private val settingsScreenPatch = resourcePatch {
 @Suppress("unused")
 val historyFilterPatch = bytecodePatch(
     name = "History filter",
-    description = "Asks Cloudflare's Clef whether a video matches what you want to watch, and keeps the others out of your YouTube history. " +
+    description = "Asks the decision model Jev, through OpenRouter, whether a video matches what you want to watch, and keeps the others out of your YouTube history. " +
         "Set it up with a long press on the app's icon.",
 ) {
     compatibleWith(Compatibility(packageName = "com.google.android.youtube", name = "YouTube"))

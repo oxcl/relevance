@@ -270,7 +270,7 @@ final class Art {
         }
     }
 
-    /** How sure Clef was, on a line from "doesn't fit" to "fits". */
+    /** How sure Jev was, on a line from "doesn't fit" to "fits". */
     static final class Meter extends View {
         private final Art art;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

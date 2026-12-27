@@ -24,7 +24,7 @@ import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Stands between YouTube and its watch history. A video gets into the history through the reports the app sends
- * while it plays. They are held here until Clef has decided, then sent as they are, or dropped.
+ * while it plays. They are held here until Jev has decided, then sent as they are, or dropped.
  */
 public final class HistoryFilter {
     static final String TAG = "HistoryFilter";
@@ -175,16 +175,16 @@ public final class HistoryFilter {
             String rule = Store.rule();
             boolean retry = false;
             try {
-                Clef.describe(e);
-                e.score = Clef.ask(e.title, e.channel, rule, Store.account(), Store.token());
+                Jev.describe(e);
+                e.score = Jev.ask(e.title, e.channel, rule, Store.key());
                 e.verdict = e.score >= .5 ? Entry.KEPT : Entry.OUT;
-            } catch (Clef.Problem p) {
+            } catch (Jev.Problem p) {
                 e.problem = p.getMessage();
                 retry = p.retry;
             } catch (Exception p) {
                 e.problem = "Something went wrong: " + p;
             }
-            // the description was changed while Clef was thinking: ask again with the new one
+            // the description was changed while Jev was thinking: ask again with the new one
             boolean stale = !rule.equals(Store.rule());
             synchronized (v) {
                 v.asking = false;
