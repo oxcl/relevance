@@ -11,6 +11,9 @@ export const TOOLS: Record<string, Tool> = {
   jadx: { file: 'jadx-1.5.7.zip', url: 'https://github.com/skylot/jadx/releases/download/v1.5.7/jadx-1.5.7.zip', sha256: '1755e4242ade71a077438723689f404079592ec7764a3a0572f98fef94ebcbf3' },
   apktool: { file: 'apktool_3.0.3.jar', url: 'https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar', sha256: 'dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423' },
   apkeditor: { file: 'APKEditor-1.4.9.jar', url: 'https://github.com/REAndroid/APKEditor/releases/download/V1.4.9/APKEditor-1.4.9.jar', sha256: 'a9cd40df818845456be6d696de6110c89edf4b0a0580cb83438ed6b25a366e67' },
+  // for patches that bring Java classes along (patch/extension)
+  r8: { file: 'r8-9.6.3.jar', url: 'https://dl.google.com/dl/android/maven2/com/android/tools/r8/9.6.3/r8-9.6.3.jar', sha256: '1b6a1ae2e088c7821256c71e1e5df7b0d0b1e4ed397bede779bfe116754895ac' },
+  android: { file: 'android-all-14.jar', url: 'https://repo1.maven.org/maven2/org/robolectric/android-all/14-robolectric-10818077/android-all-14-robolectric-10818077.jar', sha256: '6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977' },
 };
 export const KOTLIN: Tool[] = [
   { file: 'kotlin-compiler-embeddable-2.5.0.jar', url: `${maven}/kotlin/kotlin-compiler-embeddable/2.5.0/kotlin-compiler-embeddable-2.5.0.jar`, sha256: '16f389272d6bfd2a02dde9b2f5b99048de8a55ffa03877accb45ec46fba15b81' },

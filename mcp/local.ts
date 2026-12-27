@@ -1,7 +1,7 @@
 // Files, downloads and processes on the user's machine.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, chmodSync } from 'node:fs';
+import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, renameSync, rmSync, statSync, writeFileSync, chmodSync } from 'node:fs';
 import { delimiter, dirname, join, resolve, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { HOME } from './env';
@@ -123,6 +123,30 @@ export async function kotlinc(src: string, classpath: string[], jar: string, log
   const stdlib = jars.find((j) => j.includes('kotlin-stdlib'))!;
   const r = await java(['-cp', jars.join(delimiter), 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler', '-no-stdlib', '-no-reflect', '-Xskip-prerelease-check', '-jvm-target', '17', '-cp', [stdlib, ...classpath].join(delimiter), '-d', jar, src], { log });
   if (r.code !== 0) throw new Error(`The patch doesn't compile:\n${r.text.replaceAll(dirname(src), 'patch').split('\n').filter((l) => !/^warning:/.test(l)).join('\n').slice(0, 5000)}`);
+}
+
+/** Android's own classes, to compile against: from an installed SDK, or a pinned download. */
+async function androidJar(log: Log): Promise<string> {
+  const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
+  const own = sdk && join(sdk, 'platforms', 'android-34', 'android.jar');
+  return own && existsSync(own) ? own : fetchTool(TOOLS.android, log);
+}
+
+/** Compile Java sources to one dex file and put it into a patch bundle, where extendWith("extension.mpe") finds it. */
+export async function addExtension(sources: string[], bundle: string, tmp: string, log: Log) {
+  const [android, r8] = [await androidJar(log), await fetchTool(TOOLS.r8, log)];
+  const classes = join(tmp, 'classes');
+  const dex = join(tmp, 'dex');
+  for (const d of [classes, dex]) mkdirSync(d, { recursive: true });
+  const c = await java(['-m', 'jdk.compiler/com.sun.tools.javac.Main', '-nowarn', '-Xlint:-options', '-encoding', 'UTF-8', '--release', '8', '-cp', android, '-d', classes, ...sources]);
+  if (/Module jdk\.compiler not found/.test(c.text)) throw new Error('Compiling patch/extension needs a full JDK, and only a Java runtime is installed. Ask the user to install a JDK, e.g. Temurin 21.');
+  if (c.code) throw new Error(`patch/extension doesn't compile:\n${c.text.slice(0, 5000)}`);
+  const files = readdirSync(classes, { recursive: true }).map(String).filter((f) => f.endsWith('.class')).map((f) => join(classes, f));
+  const d = await java(['-cp', r8, 'com.android.tools.r8.D8', '--release', '--min-api', '26', '--lib', android, '--output', dex, ...files]);
+  if (d.code) throw new Error(`patch/extension could not be converted for Android:\n${d.text.slice(0, 5000)}`);
+  renameSync(join(dex, 'classes.dex'), join(dex, 'extension.mpe'));
+  const j = await java(['-m', 'jdk.jartool/sun.tools.jar.Main', 'uf', bundle, '-C', dex, 'extension.mpe']);
+  if (j.code) throw new Error(`The extension could not be added to the bundle:\n${j.text.slice(0, 2000)}`);
 }
 
 export async function adbPath(log?: Log): Promise<string> {

@@ -75,5 +75,12 @@ Registers: p0 is "this" in instance methods; parameters are p1…; v0… are loc
 A method whose .locals is 0 has no v0: overwrite a parameter register instead.
 
 Resources: resourcePatch { ${k.run} { document("res/values/strings.xml").use { doc -> … } } }   // import ${k.ns}.patch.resourcePatch
-Several patches may live in Patch.kt; dependsOn(other) links them.`;
+${
+  t === 'morphe'
+    ? `Java code: for anything longer than a few instructions (network, settings, screens), put plain Java 8 classes in patch/extension/**/*.java, against Android's own classes only.
+  They are compiled into the bundle; add extendWith("extension.mpe") to the bytecodePatch, and call them with invoke-static {v0}, Lyour/pkg/Your;->method(Ljava/lang/String;)V
+  In smali passed to addInstructions, t0, t1… are free registers the patcher picks. Example: patches/youtube-history-filter in the Relevance repository.
+`
+    : ''
+}Several patches may live in Patch.kt; dependsOn(other) links them.`;
 };

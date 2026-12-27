@@ -169,8 +169,11 @@ test('publishing commits the bundle, its source and the app, then starts a build
   const src = 'val patch = 1';
   writeFileSync(`${dir}/project.json`, JSON.stringify({ id: 'notes', appId: 'notes', packageName: 'com.notes', version: '1' }));
   writeFileSync(`${dir}/patch/Patch.kt`, src);
+  mkdirSync(`${dir}/patch/extension/a`, { recursive: true });
+  writeFileSync(`${dir}/patch/extension/a/B.java`, 'class B {}');
+  const { sourceHash } = await import('../mcp/project');
   writeFileSync(`${dir}/build/patch.mpp`, 'bundle');
-  writeFileSync(`${dir}/build/build.json`, JSON.stringify({ tool: 'morphe', sourceHash: new Bun.CryptoHasher('sha256').update(src).digest('hex'), patches: ['Hide Login'], bundle: `${dir}/build/patch.mpp`, apk: '' }));
+  writeFileSync(`${dir}/build/build.json`, JSON.stringify({ tool: 'morphe', sourceHash: sourceHash(`${dir}/patch`), patches: ['Hide Login'], bundle: `${dir}/build/patch.mpp`, apk: '' }));
   const cfg = { version: 1, apps: [{ id: 'notes', name: 'Notes', packageName: 'com.notes', tool: 'none', patches: [], customPatches: [] }], settings: { relevanceUrl: 'https://r.test/' } };
   const posts: Record<string, any> = {};
   const real = globalThis.fetch;
@@ -196,13 +199,14 @@ test('publishing commits the bundle, its source and the app, then starts a build
     const bundle = paths.find((p) => /^\.relevance\/patches\/notes\/agent-hide-login-[0-9a-f]{10}\.mpp$/.test(p));
     expect(bundle).toBeTruthy();
     expect(paths).toContain('.relevance/patches/notes/agent-hide-login.kt');
+    expect(paths).toContain('.relevance/patches/notes/agent-hide-login/extension/a/B.java');
     const app = JSON.parse(tree.find((t) => t.path === 'relevance.json').content).apps[0];
     expect(app.tool).toBe('morphe');
     expect(app.customPatches[0].url).toBe(`https://raw.githubusercontent.com/azad/my-apps/HEAD/${bundle}`);
     expect(app.customPatches[0].patchNames).toEqual(['Hide Login']);
     expect(Object.keys(posts).some((k) => k.endsWith('relevance-build.yml/dispatches'))).toBe(true);
     // a source edited after the build must not be published
-    writeFileSync(`${dir}/patch/Patch.kt`, 'val patch = 2');
+    writeFileSync(`${dir}/patch/extension/a/B.java`, 'class B { int x; }');
     expect(publish('notes', undefined, true)).rejects.toThrow('changed after the last build');
   } finally {
     globalThis.fetch = real;

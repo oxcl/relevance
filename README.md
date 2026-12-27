@@ -29,6 +29,7 @@ Live: https://relevance.digga.pw
 - **Stores** are pages of the web app (`/store/<owner>/<repo>`), rendered in the visitor's browser from the
   repository's public files. APKs download straight from GitHub Releases. Stores are unlisted: no
   directory, no search, `noindex`. To take one down, add it to `BLOCKED_STORES` in `shared/store.ts`.
+- **patches/** — own patches with their source, such as the YouTube history filter.
 - **mcp/** — an MCP server that lets a coding agent write patches on the user's own computer: decompile
   (jadx, apktool), compile Kotlin patches, apply them (ReVanced or Morphe CLI), test over adb and publish
   to the user's repository. Bundled to `/relevance-mcp.mjs`; users set it up on the `/agent` page.

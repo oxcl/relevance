@@ -8,7 +8,7 @@ import { apkpureDownload } from '../engine/apkpure';
 import { parseListPatches } from '../engine/patches';
 import { download } from '../engine/util';
 import type { AppConfig } from '../shared/types';
-import { exec, fetchTool, jadx, java, kotlinc, needJava, readJson, writeJson, type Log } from './local';
+import { addExtension, exec, fetchTool, jadx, java, kotlinc, needJava, readJson, writeJson, type Log } from './local';
 import { TOOLS } from './tools';
 import { guide, scaffold, type PatchTool } from './guide';
 
@@ -163,20 +163,41 @@ export function patchTool(id: string): PatchTool {
   return t;
 }
 
+/** Patch.kt and the Java files of patch/extension, by path. */
+export function patchSources(dir: string): Record<string, string> {
+  const java = existsSync(join(dir, 'extension')) ? readdirSync(join(dir, 'extension'), { recursive: true }).map((f) => `extension/${String(f).replace(/\\/g, '/')}`).filter((f) => f.endsWith('.java')) : [];
+  return Object.fromEntries(['Patch.kt', ...java.sort()].map((f) => [f, readFileSync(join(dir, f), 'utf8')]));
+}
+export const sourceHash = (dir: string) => hash(JSON.stringify(patchSources(dir)));
+
+/** Compile a patch folder to a bundle. */
+export async function compileBundle(dir: string, out: string, tool: PatchTool, log: Log): Promise<string> {
+  const cli = await fetchTool(TOOLS[tool], log);
+  log('Compiling Patch.kt\n');
+  await kotlinc(join(dir, 'Patch.kt'), [cli], join(out, 'patch.jar'), log);
+  const bundle = join(out, tool === 'morphe' ? 'patch.mpp' : 'patch.rvp');
+  renameSync(join(out, 'patch.jar'), bundle);
+  const java = Object.keys(patchSources(dir)).filter((f) => f.endsWith('.java'));
+  if (java.length) {
+    log(`Compiling ${java.length} Java files\n`);
+    const tmp = join(out, 'extension');
+    await addExtension(java.map((f) => join(dir, f)), bundle, tmp, log);
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  return bundle;
+}
+
 export async function buildPatch(id: string, options: Record<string, string>, log: Log): Promise<string> {
   await needJava();
   const p = project(id);
   const tool = patchTool(id);
-  const src = join(p.dir, 'patch', 'Patch.kt');
+  const src = join(p.dir, 'patch');
   const out = join(p.dir, 'build');
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const cli = await fetchTool(TOOLS[tool], log);
-  log('Compiling Patch.kt\n');
-  const source = readFileSync(src);
-  await kotlinc(src, [cli], join(out, 'patch.jar'), log);
-  const bundle = join(out, tool === 'morphe' ? 'patch.mpp' : 'patch.rvp');
-  renameSync(join(out, 'patch.jar'), bundle);
+  const built = sourceHash(src);
+  const bundle = await compileBundle(src, out, tool, log);
 
   const list = await java(tool === 'morphe' ? ['-jar', cli, 'list-patches', '--patches', bundle] : ['-jar', cli, 'list-patches', '-p', bundle, '-b'], { cwd: out });
   const names = parseListPatches(list.text).map((x) => x.name);
@@ -197,7 +218,7 @@ export async function buildPatch(id: string, options: Record<string, string>, lo
     rmSync(apk, { force: true });
     throw new Error(`The patch compiled but could not be applied:\n${r.text.slice(-5000)}`);
   }
-  writeJson(join(out, 'build.json'), { tool, sourceHash: hash(source), patches: names, bundle, apk } satisfies Build);
+  writeJson(join(out, 'build.json'), { tool, sourceHash: built, patches: names, bundle, apk } satisfies Build);
   return `Built and applied: ${names.join(', ')}\nPatched APK: ${apk} (${(statSync(apk).size / 1048576).toFixed(1)} MB)\nBundle: ${bundle}\n\nNext: check it with inspect_build, and with the device tool if a device is connected. It is signed with a local test key.\n\n${r.text.slice(-1500)}`;
 }
 
@@ -230,14 +251,13 @@ export async function inspectBuild(id: string, log: Log): Promise<string> {
   return `Decoded to ${out}\n\n${changed.length} files differ from the original:\n${changed.slice(0, 80).join('\n')}${changed.length > 80 ? '\n…' : ''}`;
 }
 
-/** The last build, only if it still matches Patch.kt. */
+/** The last build, only if it still matches the sources. */
 export function verifiedBuild(id: string) {
   const p = project(id);
   const b = readJson<Build>(join(p.dir, 'build', 'build.json'));
   if (!b) throw new Error('Nothing to publish: build_patch has to succeed first.');
-  const source = readFileSync(join(p.dir, 'patch', 'Patch.kt'));
-  if (hash(source) !== b.sourceHash) throw new Error('Patch.kt changed after the last build. Run build_patch again.');
+  if (sourceHash(join(p.dir, 'patch')) !== b.sourceHash) throw new Error('The patch changed after the last build. Run build_patch again.');
   const bundle = readFileSync(b.bundle);
-  return { project: p, build: b, source: source.toString(), bundle, bundleHash: hash(bundle) };
+  return { project: p, build: b, sources: patchSources(join(p.dir, 'patch')), bundle, bundleHash: hash(bundle) };
 }
 export { slug, exec };

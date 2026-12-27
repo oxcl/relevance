@@ -143,7 +143,7 @@ export async function publish(projectId: string, appId: string | undefined, buil
     REPO,
     [
       { path, content: new Uint8Array(v.bundle) },
-      { path: `${dir}/${id}.kt`, content: v.source },
+      ...Object.entries(v.sources).map(([f, content]) => ({ path: f === 'Patch.kt' ? `${dir}/${id}.kt` : `${dir}/${id}/${f}`, content })),
       { path: 'relevance.json', content: JSON.stringify(cfg, null, 2) + '\n' },
       ...(oldPath ? [{ path: oldPath, content: null }] : []),
     ],
