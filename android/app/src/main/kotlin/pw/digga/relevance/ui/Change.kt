@@ -9,7 +9,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -53,8 +58,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -144,6 +147,7 @@ fun IconPage(plan: PlanUi, model: AppModel, onBack: () -> Unit) {
     val e = ui.edit
     val set: (IconEdit) -> Unit = { model.look.change(d.title, it) }
     var part by rememberSaveable { mutableStateOf(0) }
+    val context = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) model.look.picture(it, d.title) }
     Column(Modifier.fillMaxSize().background(c.bg)) {
         // the icon stays in sight while the controls below it move
@@ -172,12 +176,12 @@ fun IconPage(plan: PlanUi, model: AppModel, onBack: () -> Unit) {
                 when (at) {
                     0 -> {
                         Card {
-                            Slide("Hue", e.hue, -180..180, "°") { set(e.copy(hue = it)) }
+                            Slide("Hue", e.hue, -180..180, "°", (0..6).map { Color.hsv(it * 60f % 360, .55f, .85f) }) { set(e.copy(hue = it)) }
                             Slide("Brightness", e.brightness, -60..60) { set(e.copy(brightness = it)) }
                             Slide("Saturation", e.saturation, -100..100) { set(e.copy(saturation = it)) }
                             Slide("Contrast", e.contrast, -60..60) { set(e.copy(contrast = it)) }
                         }
-                        Pill(if (ui.upload) "Choose another picture" else "Use a picture of your own", { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth(), Tone.SOFT, R.drawable.ic_image, big = true)
+                        Pill(if (ui.upload) "Choose another picture" else "Use a picture of your own", { pick.open(context, PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth(), Tone.SOFT, R.drawable.ic_image, big = true)
                     }
                     1 -> BadgePart(e.badge) { set(e.copy(badge = it)) }
                     else -> TextPart(e.text) { set(e.copy(text = it)) }
@@ -276,7 +280,7 @@ private fun Shape(name: String, on: Boolean, modifier: Modifier = Modifier, onCl
 }
 
 @Composable
-private fun Slide(name: String, value: Int, range: IntRange, unit: String = " %", set: (Int) -> Unit) {
+private fun Slide(name: String, value: Int, range: IntRange, unit: String = " %", colors: List<Color>? = null, set: (Int) -> Unit) {
     val c = C
     Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -284,14 +288,37 @@ private fun Slide(name: String, value: Int, range: IntRange, unit: String = " %"
             Text((if (range.first < 0 && value > 0) "+" else "") + value + unit, color = c.muted)
         }
         val haptic = LocalHapticFeedback.current
-        Slider(
-            value.toFloat(), { v ->
-                // the middle holds on a little, so that nothing is easy to find again
-                val n = v.roundToInt().let { if (range.first < 0 && abs(it) < (range.last - range.first) / 50) 0 else it }
-                if (n != value) { if (n == 0) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); set(n) }
-            }, valueRange = range.first.toFloat()..range.last.toFloat(),
-            colors = SliderDefaults.colors(thumbColor = c.olive, activeTrackColor = c.olive, inactiveTrackColor = c.high), modifier = Modifier.semantics { contentDescription = name },
-        )
+        val now by rememberUpdatedState { x: Float ->
+            // nothing at all holds on a little, so that it is easy to find again
+            val n = (range.first + x.coerceIn(0f, 1f) * (range.last - range.first)).roundToInt().let { if (range.first < 0 && abs(it) < (range.last - range.first) / 40) 0 else it }
+            if (n != value) { if (n == 0) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); set(n) }
+        }
+        var held by remember { mutableStateOf(false) }
+        val grip by animateFloatAsState(if (held) 1f else 0f, spring(.4f, 420f), label = "grip")
+        // a tap glides there, a finger is followed at once
+        val at by animateFloatAsState((value - range.first).toFloat() / (range.last - range.first), if (held) snap() else spring(.7f, 420f), label = "at")
+        val rest = if (range.first < 0) -range.first.toFloat() / (range.last - range.first) else 0f
+        Canvas(
+            Modifier.fillMaxWidth().height(44.dp)
+                .semantics { contentDescription = name; progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), range.first.toFloat()..range.last.toFloat()); setProgress { set(it.roundToInt().coerceIn(range)); true } }
+                .pointerInput(Unit) { val r = 15.dp.toPx(); detectTapGestures { now((it.x - r) / (size.width - 2 * r)) } }
+                .pointerInput(Unit) { val r = 15.dp.toPx(); detectHorizontalDragGestures({ held = true }, { held = false }, { held = false }) { change, _ -> change.consume(); now((change.position.x - r) / (size.width - 2 * r)) } },
+        ) {
+            val r = 15.dp.toPx()
+            val y = center.y
+            fun x(p: Float) = r + (size.width - 2 * r) * p
+            if (colors != null) drawLine(Brush.horizontalGradient(colors), Offset(x(0f), y), Offset(x(1f), y), 8.dp.toPx(), StrokeCap.Round)
+            else {
+                drawLine(c.high, Offset(x(0f), y), Offset(x(1f), y), 6.dp.toPx(), StrokeCap.Round)
+                drawLine(c.olive, Offset(x(rest), y), Offset(x(at), y), 6.dp.toPx(), StrokeCap.Round)
+            }
+            if (rest > 0) drawCircle(c.muted, 2.5.dp.toPx(), Offset(x(rest), y + 15.dp.toPx()), alpha = .6f)
+            // the bud opens its leaves while it is held
+            val p = Offset(x(at), y)
+            if (grip > .02f) { leaf(p + Offset(0f, -9.dp.toPx()), 17.dp.toPx() * grip, -135f, c.terra); leaf(p + Offset(0f, -9.dp.toPx()), 17.dp.toPx() * grip, -42f, c.olive) }
+            drawCircle(c.surface, r * (.86f + .14f * grip), p)
+            drawCircle(c.olive, r * (.66f + .14f * grip), p)
+        }
     }
 }
 
@@ -383,6 +410,7 @@ fun Texts(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit) {
     // the text is only turned back into HTML when it was changed, so that nothing is lost by looking at it
     var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(toMarkup(t.description))) }
     var preview by rememberSaveable { mutableStateOf(0) }
+    val context = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { if (it.isNotEmpty()) model.look.shots(it) }
     fun put(v: TextFieldValue) { if (v.text != text.text) set(d.texts.copy(description = toHtml(v.text))); text = v }
     Page("In your store", "What people read about ${d.title}, also in F-Droid", onBack, c.plumC) {
@@ -446,7 +474,7 @@ fun Texts(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit) {
                     }
                 }
             }
-            if (t.screenshots.size < 10) Pill("Add pictures", { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, tone = Tone.SOFT, icon = R.drawable.ic_image)
+            if (t.screenshots.size < 10) Pill("Add pictures", { pick.open(context, PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, tone = Tone.SOFT, icon = R.drawable.ic_image)
         }
     }
 }
@@ -476,6 +504,7 @@ fun From(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit) {
     val d = (plan.draft ?: kept[0] ?: return).also { kept[0] = it }
     var link by rememberSaveable { mutableStateOf("") }
     val origin = remember(link) { originFrom(link) }
+    val context = LocalContext.current
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) p.file(it, into = true) { link = "" } }
     DisposableEffect(Unit) { onDispose { p.stopFinding() } }
     Page("Where it comes from", "GitHub gets ${d.name} from here for every build", onBack, c.oliveC) {
@@ -519,6 +548,6 @@ fun From(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit) {
         }
         plan.findProblem?.let { Notice("That didn't work", it, Modifier, c.errorC, c.error, R.drawable.ic_error) }
         Text("Google Play, APKPure, F-Droid, GitHub, or an address that leads to an APK.", Modifier.padding(horizontal = 6.dp), style = T.small, color = c.muted)
-        Pill("Use an APK from this phone", { file.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, Modifier.fillMaxWidth(), Tone.SOFT, R.drawable.ic_upload, big = true, enabled = plan.finding == null)
+        Pill("Use an APK from this phone", { file.open(context, arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, Modifier.fillMaxWidth(), Tone.SOFT, R.drawable.ic_upload, big = true, enabled = plan.finding == null)
     }
 }

@@ -68,7 +68,7 @@ fun Lists(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
             Card {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     val icon = toolIcon(if (s.builtin) s.id else s.tool)
-                    Image(painterResource(icon), null, Modifier.size(40.dp))
+                    Image(painterResource(icon), null, Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)))
                     Column(Modifier.weight(1f)) {
                         Text(s.name, style = T.name, color = c.ink)
                         Text(

@@ -485,7 +485,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         val secret = ByteArray(32).also { SecureRandom().nextBytes(it) }.url()
         prefs.verifier = secret
         val challenge = MessageDigest.getInstance("SHA-256").digest(secret.toByteArray()).url()
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${Hosts.site}/api/auth/login?challenge=$challenge")))
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${Hosts.site}/api/auth/login?challenge=$challenge"))) }.onFailure { say("Signing in needs a browser on this phone.") }
     }
 
     private fun ByteArray.url() = Base64.encodeToString(this, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)

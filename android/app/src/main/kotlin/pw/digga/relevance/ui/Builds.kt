@@ -110,9 +110,9 @@ fun Builds(ui: Ui, model: AppModel, onBack: () -> Unit, go: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().background(c.bg), contentPadding = PaddingValues(bottom = 40.dp)) {
         item("head") { PageHead("Builds", "What GitHub does for your store", onBack, c.plumC) }
         if (ui.canEdit != false && ui.login != null) item("do") {
-            Row(Modifier.padding(16.dp, 6.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(16.dp, 6.dp), Arrangement.spacedBy(10.dp)) {
                 Pill("Look for updates", { model.check() }, icon = R.drawable.ic_update, enabled = "check" !in ui.busy)
-                Pill("Publish the store again", { model.publish() }, tone = Tone.SOFT, icon = R.drawable.ic_storefront, enabled = "publish" !in ui.busy)
+                Pill("Publish again", { model.publish() }, tone = Tone.SOFT, icon = R.drawable.ic_storefront, enabled = "publish" !in ui.busy)
             }
         }
         item("filter") { Row(Modifier.horizontalScroll(rememberScrollState()).padding(16.dp, 6.dp), Arrangement.spacedBy(8.dp)) { listOf("All", "Builds", "Publishing", "Update checks").forEachIndexed { i, n -> Chip(n, filter == i) { filter = i } } } }
@@ -204,7 +204,14 @@ fun RunPage(id: Long, ui: Ui, model: AppModel, onBack: () -> Unit, go: (String) 
         }
     }
     val app = ui.items.find { it.app.id == run?.appId }
-    val plan = remember(run?.kind, app?.app) { stepsOf(app?.app, run?.kind ?: "build") }
+    // an older run may have had steps that the app wouldn't go through now
+    val plan = remember(run?.kind, app?.app, steps, told.size) {
+        val now = stepsOf(app?.app, run?.kind ?: "build")
+        val names = now.toMap()
+        stepsOf(null, run?.kind ?: "build").mapNotNull { (s, name) ->
+            if (s in names) s to names.getValue(s) else if (told[s] != null || steps[s]?.let { it.status != "queued" && it.status != "pending" && it.conclusion != "skipped" } == true) s to name else null
+        }
+    }
     fun state(s: String): Pair<String, String?> {
         val g = steps[s]
         val t = told[s]
@@ -218,7 +225,8 @@ fun RunPage(id: Long, ui: Ui, model: AppModel, onBack: () -> Unit, go: (String) 
         }
     }
     val states = plan.map { state(it.first) }
-    val part = if (done) 1f else (states.count { it.first == "completed" } + if (states.any { it.first == "in_progress" }) .5f else 0f) / plan.size
+    val broke = states.indexOfFirst { it.second == "failure" || it.second == "cancelled" }
+    val part = if (done && broke >= 0) (broke + .5f) / plan.size else if (done) 1f else (states.count { it.first == "completed" } + if (states.any { it.first == "in_progress" }) .5f else 0f) / plan.size
     // what went wrong is open right away, and so is what is happening
     fun isOpen(s: String) = open[s] ?: state(s).let { it.first == "in_progress" || it.second == "failure" }
 
@@ -235,14 +243,14 @@ fun RunPage(id: Long, ui: Ui, model: AppModel, onBack: () -> Unit, go: (String) 
                         Text(
                             when {
                                 r == null -> "One moment"
-                                r.status == "queued" -> "Waiting for a computer at GitHub"
+                                r.status == "queued" && told.isEmpty() -> "Waiting for a computer at GitHub"
                                 r.running -> "Running for ${lasted(took(r, now))}"
                                 else -> "${word(r).replaceFirstChar { it.uppercase() }} after ${lasted(took(r))}"
                             }, color = c.text2,
                         )
                     }
                 }
-                Vine(if (run == null) null else part, Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(28.dp), if (good) c.olive else c.plum)
+                Vine(if (run == null) null else part, Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(28.dp), if (good) c.olive else if (done) c.error else c.plum)
             }
         }
         if (problem != null) item("problem") { Notice("GitHub doesn't answer", problem, Modifier.padding(16.dp, 6.dp), c.errorC, c.error, R.drawable.ic_error) }

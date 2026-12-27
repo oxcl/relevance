@@ -106,7 +106,7 @@ fun New(ui: Ui, model: AppModel, onBack: () -> Unit) {
             }
         }
         Heading("Who can see it")
-        Choice(listOf("Everyone with the address", "Only me"), if (private) 1 else 0) { private = it == 1 }
+        Choice(listOf("Everyone", "Only me"), if (private) 1 else 0) { private = it == 1 }
         Text(
             if (private) "Apps can only be installed with this app then. F-Droid and the store page need a public repository, and GitHub's free builds are limited to 2,000 minutes a month."
             else "Builds are free without a limit. People who have the address can see your apps and install them. " + if (old == 1) "Everything else in the repository becomes public too." else "",

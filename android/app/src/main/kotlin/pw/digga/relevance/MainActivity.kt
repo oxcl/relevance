@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -73,6 +74,7 @@ import pw.digga.relevance.ui.New
 import pw.digga.relevance.ui.Notices
 import pw.digga.relevance.ui.Plant
 import pw.digga.relevance.ui.RunPage
+import pw.digga.relevance.ui.Said
 import pw.digga.relevance.ui.Settings
 import pw.digga.relevance.ui.StorePage
 import pw.digga.relevance.ui.Texts
@@ -176,7 +178,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun link(url: String) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { model.say("No app on this phone can open that.") } }
-    private fun remove(i: Item) = startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${i.pkg}")))
+    private fun remove(i: Item) { runCatching { startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${i.pkg}"))) }.onFailure { model.say("Remove it in the settings of the phone.") } }
     private fun launch(i: Item) {
         packageManager.getLaunchIntentForPackage(i.pkg)?.let(::startActivity) ?: model.say("${i.app.title} works in the background and has no screen to open.")
     }
@@ -209,11 +211,12 @@ class MainActivity : ComponentActivity() {
         val go: (String) -> Unit = { if (pages.lastOrNull() != it) pages += it }
         val leave: () -> Unit = {
             if (where == At.ICON) plan.draft?.let { model.look.done(it.title) }
+            if (where == At.PLANTING && model.plan.unsaved) model.say("Not saved yet. Your changes wait here until you come back.")
             pages.removeLastOrNull()
         }
         val choose = rememberLazyListState()
         // the page shrinks under the finger while going back
-        PredictiveBackHandler(where != At.HOME && where != At.WELCOME && !plan.saving && plan.saved == null && "create" !in ui.busy) { moves ->
+        PredictiveBackHandler(where != At.HOME && where != At.WELCOME && !(where == At.PLANTING && (plan.saving || plan.saved != null)) && "create" !in ui.busy) { moves ->
             try {
                 moves.collect { back.snapTo(it.progress) }
                 leave()
@@ -265,7 +268,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().offset(y = if (where == At.HOME) (-88).dp else 0.dp)) { Said(it.visuals.message) }
         }
     }
 }

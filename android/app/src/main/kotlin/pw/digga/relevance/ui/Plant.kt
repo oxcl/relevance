@@ -135,7 +135,8 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
     val count = d.count
     val clash = remember(ui.items, d.finalPkg) { ui.items.find { it.app.id != d.id && it.pkg == d.finalPkg } }
     val wrong = d.newPkg.isNotBlank() && !isPackage(d.newPkg)
-    val ready = clash == null && !wrong && plan.lists != null && !target.clash && gone.isEmpty() && plan.sourceProblem == null && (d.source == null || count > 0) && !(plan.asking && d.was == null)
+    val same = d.id != null && !p.unsaved && plan.saved == null
+    val ready = !same && clash == null && !wrong && plan.lists != null && !target.clash && gone.isEmpty() && plan.sourceProblem == null && (d.source == null || count > 0) && !(plan.asking && d.was == null)
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
         LazyColumn(Modifier.fillMaxSize().imePadding(), rememberLazyListState(), contentPadding = PaddingValues(bottom = 200.dp)) {
@@ -146,7 +147,7 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
                         Row(Modifier.padding(start = 6.dp, end = 6.dp, top = 18.dp, bottom = 10.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
                             val drawn = d.icon?.files?.whole
                             val item = (d.id ?: d.was?.id)?.takeIf { d.icon == null && !d.moved }?.let { id -> ui.items.find { it.app.id == id } }
-                            if (item != null) AppIcon(item, ui.repo.orEmpty(), model.token, 92.dp, Modifier.flies("icon:${d.id}")) else PickIcon(d.pkg, d.name, d.iconUrl, drawn ?: d.iconFile, 92.dp, Modifier.flies("pick:${d.pkg}"))
+                            if (item != null) AppIcon(item, ui.repo.orEmpty(), model.token, 92.dp, Modifier.flies("icon:${d.id}")) else PickIcon(d.pkg, d.name, d.iconUrl ?: d.info?.iconUrl, drawn ?: d.iconFile, 92.dp, Modifier.flies("pick:${d.pkg}"))
                             Column(Modifier.weight(1f)) {
                                 Text(d.title, Modifier.semantics { heading() }, style = T.title.copy(fontSize = T.section.fontSize * 1.35f, lineHeight = T.section.lineHeight * 1.25f), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(d.finalPkg, style = T.small, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -255,12 +256,13 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
                         (slideInVertically { if (up) it else -it } + fadeIn()) togetherWith (slideOutVertically { if (up) -it else it } + fadeOut())
                     }, label = "count") { Text("$it", style = T.strong, color = c.ink) }
                     Text(" ${if (count == 1) word else if (word == "patch") "patches" else "modules"}", style = T.strong, color = c.ink)
-                } else Text("Exactly as its developer made it", style = T.strong, color = c.ink)
+                } else Text(if (d.rename.isBlank() && d.newPkg.isBlank() && d.icon?.files == null && d.was?.customize?.icon == null) "Exactly as its developer made it" else "No patches", style = T.strong, color = c.ink)
                 Text(target.version?.let { "Version $it" }.orEmpty(), Modifier.weight(1f), style = T.small, color = c.muted, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val hint = when {
                 plan.sending != null -> "Uploading, ${(plan.sending * 100).toInt()} %"
                 plan.saving -> "Saving to your store"
+                same -> "Nothing changed yet"
                 clash != null || wrong -> "It needs another package name"
                 plan.lists == null || plan.asking && d.was == null -> "One moment"
                 d.source != null && count == 0 -> "Turn on at least one $word"
@@ -290,7 +292,7 @@ private fun Tool(name: String, text: String, icon: Int, on: Boolean, onClick: ()
         Arrangement.spacedBy(2.dp),
     ) {
         val own = icon == R.drawable.ic_extension || icon == R.drawable.ic_sprout
-        Image(painterResource(icon), null, Modifier.padding(bottom = 6.dp).size(34.dp).graphicsLayer { rotationZ = lift * -7f; scaleX = 1 + lift * .14f; scaleY = scaleX }, colorFilter = if (own) ColorFilter.tint(if (on) c.onOliveC else c.muted) else null)
+        Image(painterResource(icon), null, Modifier.padding(bottom = 6.dp).size(34.dp).clip(RoundedCornerShape(10.dp)).graphicsLayer { rotationZ = lift * -7f; scaleX = 1 + lift * .14f; scaleY = scaleX }, colorFilter = if (own) ColorFilter.tint(if (on) c.onOliveC else c.muted) else null)
         Text(name, style = T.strong, color = if (on) c.onOliveC else c.ink)
         Text(text, style = T.small, color = if (on) c.onOliveC.copy(alpha = .8f) else c.muted)
     }
@@ -397,6 +399,7 @@ private fun Version(d: Draft, picked: String?, supported: List<String>?, asking:
             Column(Modifier.weight(1f)) {
                 Text("Version and name", style = T.strong, color = c.ink)
                 val what = when {
+                    d.origin.type == "upload" -> "${d.origin.version ?: picked ?: "The version"} from your file"
                     d.pin != null -> "Stays on ${d.pin}"
                     supported != null && picked != null -> "$picked, the newest that fits the patches"
                     picked != null -> "$picked, always the newest"
@@ -415,11 +418,11 @@ private fun Version(d: Draft, picked: String?, supported: List<String>?, asking:
             }
             Text(if (wrong) "A package name looks like com.example.app." else "With another package name the app fits next to the original one. Some apps notice that and stop working.", style = T.small, color = if (wrong) c.error else c.muted)
             val all = remember(supported, d.info, d.pin) { newestFirst((if (d.info?.versions != null && supported != null) supported.filter { it in d.info.versions }.ifEmpty { supported } else supported ?: d.info?.versions.orEmpty()) + listOfNotNull(d.pin)).take(20) }
-            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+            if (d.origin.type != "upload") Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 Chip("Newest", d.pin == null) { pin(null) }
                 all.forEach { v -> Chip(v, d.pin == v) { pin(v) } }
             }
-            Text(if (d.pin == null) "New versions are built by themselves." else "The app stays on this version until you choose another.", style = T.small, color = c.muted)
+            Text(if (d.origin.type == "upload") "For another version, choose a newer file under \"From your file\"." else if (d.pin == null) "New versions are built by themselves." else "The app stays on this version until you choose another.", style = T.small, color = c.muted)
         }
     }
 }

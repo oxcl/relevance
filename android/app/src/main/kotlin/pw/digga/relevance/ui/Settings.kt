@@ -233,7 +233,7 @@ fun KeyCard(key: SigningKey?, making: Boolean, saved: Boolean, onSaved: () -> Un
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (file == null) {
                         Pill("Make a new key", make, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, big = true)
-                        Pill("Use a key I have", { open.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), Tone.SOFT, R.drawable.ic_upload, big = true)
+                        Pill("Use a key I have", { open.open(context, arrayOf("*/*")) }, Modifier.fillMaxWidth(), Tone.SOFT, R.drawable.ic_upload, big = true)
                     } else {
                         Text("The password of the file", style = T.strong)
                         Field(password, { password = it }, "Password", R.drawable.ic_lock, back = c.container, secret = true)

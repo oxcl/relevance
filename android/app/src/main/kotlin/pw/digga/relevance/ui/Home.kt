@@ -201,7 +201,7 @@ private fun Hero(ui: Ui, updates: List<Item>, installs: Map<String, Progress>, m
             },
             contentScale = ContentScale.Crop, alignment = Alignment.BottomCenter,
         )
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.bg.copy(alpha = .35f), .4f to c.bg.copy(alpha = .1f), .94f to c.bg, 1f to c.bg))) }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.bg.copy(alpha = if (c.dark) 1f else .35f), .15f to c.bg.copy(alpha = if (c.dark) .9f else .26f), .4f to c.bg.copy(alpha = .1f), .94f to c.bg, 1f to c.bg))) }
         Column(Modifier.statusBarsPadding().padding(start = 22.dp, end = 16.dp, top = 10.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Sprout(rememberGrowth(), Modifier.size(42.dp))
@@ -210,7 +210,7 @@ private fun Hero(ui: Ui, updates: List<Item>, installs: Map<String, Progress>, m
                         RoundButton(R.drawable.ic_build, "Builds", { go(At.BUILDS) })
                         // a bud that opens while something is built
                         val live by animateFloatAsState(if (ui.running.isEmpty()) 0f else 1f, spring(.4f, 300f), label = "live")
-                        Box(Modifier.align(Alignment.TopEnd).size(13.dp).graphicsLayer { scaleX = live; scaleY = live }.clip(CircleShape).background(c.plum))
+                        Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(12.dp).graphicsLayer { scaleX = live; scaleY = live }.clip(CircleShape).background(c.plum))
                     }
                     RoundButton(R.drawable.ic_settings, "Settings", { go(At.SETTINGS) })
                 }
@@ -223,6 +223,8 @@ private fun Hero(ui: Ui, updates: List<Item>, installs: Map<String, Progress>, m
                 updates.isNotEmpty() -> if (updates.size == 1) "One update is ready" else "${updates.size} updates are ready"
                 ui.running.isNotEmpty() -> if (ui.running.size == 1) "One app is being built" else "${ui.running.size} apps are being built"
                 ui.items.any { it.installed != null } -> "Everything on your phone is up to date"
+                ui.items.isEmpty() -> "Room for your first app"
+                ui.items.none { it.state.current != null } -> "Nothing to install yet"
                 else -> "Pick an app to install"
             }
             AnimatedContent(line, transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) }, label = "line") { Text(it, style = T.body, color = c.text2) }

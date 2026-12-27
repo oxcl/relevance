@@ -74,12 +74,13 @@ class Looks(private val context: Application, private val model: AppModel) {
             val base = own ?: if (upload) was?.basePath?.let { load(it) } else original(d)
             ui.update { it.copy(base = base, loading = false) }
             draw(d.title)
+            if (base == null) model.say("The original icon couldn't be loaded. Use a picture of your own instead.")
         }
     }
 
     /** The icon the app has by itself */
     suspend fun original(d: Draft): Bitmap? = d.iconFile?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-        ?: d.iconUrl?.let { load(it) }
+        ?: (d.iconUrl ?: d.info?.iconUrl)?.let { load(it) }
         ?: withContext(Dispatchers.IO) { runCatching { context.packageManager.getApplicationIcon(d.pkg).whole(512) }.getOrNull() }
 
     /** An address, or a file of the store */

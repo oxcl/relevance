@@ -171,7 +171,7 @@ fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, g
                     val sources = pw.digga.relevance.data.BUILTIN + ui.snapshot?.config?.patchSources.orEmpty()
                     share(context, "${Hosts.site}/recipe#${recipeOf(i.app, sources)}", "Recipe for ${i.app.title}")
                 }
-                if (edit) Toggle("Build new versions by itself", if (i.app.enabled) null else "Only when you start a build", i.app.enabled, "enable" !in ui.busy) { model.enable(i, it) }
+                if (edit) Toggle("Build new versions by itself", if (i.app.enabled) null else "Only when you start a build", i.app.enabled, "enable" !in ui.busy, R.drawable.ic_play_arrow) { model.enable(i, it) }
                 if (i.installed != null && i.kind != Kind.FOREIGN) Line(R.drawable.ic_remove, "Remove from this phone", onClick = onRemove)
                 if (edit) {
                     var files by rememberSaveable { mutableStateOf(false) }

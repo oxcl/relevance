@@ -83,6 +83,8 @@ async function gh(ctx: Ctx, path: string) {
   const headers: Record<string, string> = { Accept: 'application/vnd.github+json', ...ua(ctx) };
   if (ctx.githubToken) headers.Authorization = `Bearer ${ctx.githubToken}`;
   const r = await ctx.fetch(`https://api.github.com${path}`, { headers });
+  if (r.status === 404) throw new Error(`GitHub has nothing at ${path.split('/').slice(2, 4).join('/')}, or it is private`);
+  if (r.status === 403 || r.status === 429) throw new Error('GitHub gets too many questions right now. Try again in a few minutes.');
   if (!r.ok) throw new Error(`GitHub API ${r.status} for ${path}`);
   return r.json();
 }

@@ -163,7 +163,15 @@ class Plan(private val context: Application, private val model: AppModel) {
         ask(p.pkg, o, needed = true)
     }
 
-    fun edit(app: App) = open(draftOf(app, sources()))
+    /** Changes that weren't saved are still there when the same app is opened again. */
+    fun edit(app: App) {
+        val u = ui.value
+        if (u.saved == null && u.draft?.id == app.id && u.draft.was == app) return
+        open(draftOf(app, sources()))
+    }
+
+    /** Is there something that would be lost? */
+    val unsaved: Boolean get() = ui.value.run { saved == null && draft?.id != null && draft.was != null && (draft.rebuilds || draft.listing != null && draft.listing != draft.was.listing) }
 
     /** The same app once more, next to the first one. */
     fun copy(app: App) = open(copyOf(app, model.ui.value.items, sources()))

@@ -356,7 +356,7 @@ fun copy(context: Context, text: String) {
 fun share(context: Context, text: String, title: String? = null) {
     val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     if (title != null) i.putExtra(Intent.EXTRA_SUBJECT, title)
-    context.startActivity(Intent.createChooser(i, null))
+    runCatching { context.startActivity(Intent.createChooser(i, null)) }.onFailure { copy(context, text) }
 }
 
 /** Text to give to somebody: copy or share it. */
@@ -375,7 +375,20 @@ fun Copyable(text: String, modifier: Modifier = Modifier, mono: Boolean = true) 
 @Composable
 fun rememberSaver(name: String, onPlace: (Uri) -> Unit): () -> Unit {
     val l = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { if (it != null) onPlace(it) }
-    return { l.launch(name) }
+    val context = LocalContext.current
+    return {
+        // without a file picker it goes straight to the downloads
+        if (runCatching { l.launch(name) }.isFailure) runCatching {
+            val to = if (android.os.Build.VERSION.SDK_INT >= 29) context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name) })!!
+            else Uri.fromFile(java.io.File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), name))
+            onPlace(to)
+        }.onFailure { Toast.makeText(context, "This phone has no app to pick files with", Toast.LENGTH_LONG).show() }
+    }
+}
+
+/** Opens a picker, if the phone has one. */
+fun <I> androidx.activity.result.ActivityResultLauncher<I>.open(context: Context, input: I) {
+    runCatching { launch(input) }.onFailure { Toast.makeText(context, "This phone has no app to pick files with", Toast.LENGTH_LONG).show() }
 }
 
 /** A code to scan, drawn as seeds with leaves for corners. */
@@ -396,5 +409,15 @@ fun Code(text: String, modifier: Modifier = Modifier) {
             drawRoundRect(dark, Offset((x + .5f) * s, (y + .5f) * s), Size(6 * s, 6 * s), CornerRadius(2 * s), style = Stroke(s))
             drawRoundRect(Color(0xFF6B7028), Offset((x + 2) * s, (y + 2) * s), Size(3 * s, 3 * s), CornerRadius(1.1f * s))
         }
+    }
+}
+
+/** A short word at the bottom about what just happened */
+@Composable
+fun Said(text: String) {
+    val c = C
+    Row(Modifier.padding(16.dp, 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.ink).padding(18.dp, 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_sprout), null, Modifier.size(22.dp), c.bg)
+        Text(text, Modifier.weight(1f), c.bg, style = T.body.copy(fontSize = 15.sp))
     }
 }

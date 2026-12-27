@@ -171,7 +171,7 @@ fun Add(ui: Ui, plan: PlanUi, model: AppModel, list: LazyListState, onBack: () -
                 }
             }
             if (words.isEmpty()) item("file") {
-                Card(Modifier.animateItem().padding(vertical = 6.dp), onClick = { file.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }) {
+                Card(Modifier.animateItem().padding(vertical = 6.dp), onClick = { file.open(context, arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(50.dp).clip(RoundedCornerShape(14.dp)).background(c.amberC), Alignment.Center) { Icon(painterResource(R.drawable.ic_upload), null, Modifier.size(24.dp), c.onAmberC) }
                         Column { Text("An APK file", style = T.name, color = c.ink); Text("From this phone", style = T.small, color = c.muted) }
@@ -229,7 +229,7 @@ private fun LazyItemScope.PickRow(p: Patchable, at: Int, have: Boolean, onClick:
             }
             p.counts.entries.sortedByDescending { it.value }.take(3).forEach { (s, n) ->
                 Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "$n in $s" }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(painterResource(toolIcon(s)), null, Modifier.size(22.dp), colorFilter = if (toolIcon(s) == R.drawable.ic_extension) androidx.compose.ui.graphics.ColorFilter.tint(c.muted) else null)
+                    Image(painterResource(toolIcon(s)), null, Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)), colorFilter = if (toolIcon(s) == R.drawable.ic_extension) androidx.compose.ui.graphics.ColorFilter.tint(c.muted) else null)
                     Text("$n", style = T.small.copy(fontSize = 11.5.sp, lineHeight = 14.sp), color = c.muted)
                 }
             }
@@ -263,7 +263,7 @@ fun Field(value: String, set: (String) -> Unit, hint: String, @DrawableRes icon:
         keyboardOptions = KeyboardOptions(if (sentences) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, autoCorrectEnabled = sentences, keyboardType = if (secret) androidx.compose.ui.text.input.KeyboardType.Password else if (number) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Text, imeAction = if (lines == 1) ImeAction.Done else ImeAction.Default),
         keyboardActions = KeyboardActions { focus.clearFocus() }, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
     ) { inner ->
-        Row(Modifier.clip(RoundedCornerShape(26.dp)).background(back).height(if (lines == 1) 54.dp else 110.dp).padding(start = 18.dp, end = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Row(Modifier.clip(RoundedCornerShape(26.dp)).background(back).height(if (lines == 1) 54.dp else 110.dp).padding(18.dp, if (lines == 1) 0.dp else 16.dp, 5.dp, 0.dp), Arrangement.spacedBy(12.dp), if (lines == 1) Alignment.CenterVertically else Alignment.Top) {
             Icon(painterResource(icon), null, Modifier.size(21.dp), c.muted)
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) Text(hint, style = T.body.copy(fontSize = 16.sp), color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
