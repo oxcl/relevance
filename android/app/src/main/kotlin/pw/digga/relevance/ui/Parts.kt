@@ -124,6 +124,9 @@ fun RoundButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modi
     ) { Icon(painterResource(icon), label, Modifier.size(23.dp), C.text2) }
 }
 
+/** MicroG-RE's icon has moved, but stores still have the old address. Same as in shared/companions.ts. */
+private val MICROG_OLD = Regex("^https://raw\\.githubusercontent\\.com/MorpheApp/MicroG-RE/.*/ic_app\\.png$")
+
 /** An app's own icon without the phone's mask, because it gets this app's shape. */
 private fun Drawable.whole(size: Int = 192): Bitmap {
     if (this !is AdaptiveIconDrawable) return toBitmap(size, size)
@@ -142,7 +145,7 @@ fun AppIcon(i: Item, repo: String, token: String?, size: Dp, modifier: Modifier 
     val app = i.app
     val shape = RoundedCornerShape(size * .27f)
     // an icon is either an address or a file in the store's repository
-    val url = app.customize.icon?.path?.ifBlank { null } ?: app.iconUrl
+    val url = app.customize.icon?.path?.ifBlank { null } ?: app.iconUrl?.replace(MICROG_OLD, "${Hosts.site}/companions/microg-re.png")
     val custom = url?.takeIf { !it.startsWith("http") }
     val context = LocalContext.current
     val request = remember(url, app.updatedAt, token) {

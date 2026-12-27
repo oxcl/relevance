@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify';
 import type { AppConfig, AppState, RelevanceConfig } from '$shared/types';
 import { BLOCKED_STORES, isRepoName } from '$shared/store';
-import { companionIcon } from '$shared/companions';
+import { sourceIcon } from '$shared/companions';
 import { appIconUrl, data, gh, session, proxied } from './store.svelte';
 
 export interface StoreData {
@@ -60,7 +60,7 @@ export function storeIcon({ repo, assets }: StoreData, app: AppConfig): string |
   if (assets) return assets[app.id] ?? null;
   const own = app.customize?.icon?.path;
   if (own) return `${raw(repo, own)}?v=${encodeURIComponent(app.updatedAt)}`;
-  const u = app.iconUrl || companionIcon(app);
+  const u = sourceIcon(app);
   return u ? imageUrl(repo, u) : null;
 }
 export const storeImage = ({ repo, assets }: StoreData, src: string) => assets?.[src] || imageUrl(repo, src);

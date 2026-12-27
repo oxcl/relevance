@@ -12,6 +12,12 @@ export interface Companion {
   iconUrl: string;
 }
 
+// MicroG-RE only ships vector drawables since version 8, which neither browsers nor F-Droid can show
+const MICROG_RE_ICON = 'https://relevance.digga.pw/companions/microg-re.png';
+const GMSCORE_ICON = 'https://raw.githubusercontent.com/ReVanced/GmsCore/main/play-services-core/src/main/res/mipmap-xxxhdpi/ic_app.png';
+/** Stores made before that still have the old address in their files. */
+const GONE = /^https:\/\/raw\.githubusercontent\.com\/MorpheApp\/MicroG-RE\/.*\/ic_app\.png$/;
+
 // Morphe's MicroG has had its own package name since version 8
 const MORPHE_MICROG = 'app.morphe.android.gms';
 const REVANCED_MICROG = 'app.revanced.android.gms';
@@ -27,7 +33,7 @@ export function companionFor(app: Pick<AppConfig, 'tool' | 'patches' | 'packageN
       packageName: MORPHE_MICROG,
       source: { type: 'github', url: 'https://github.com/MorpheApp/MicroG-RE', assetPattern: '^microg-[\\w.]+\\.apk$' },
       summary: "Morphe's MicroG build, so patched Google apps can sign in.",
-      iconUrl: 'https://raw.githubusercontent.com/MorpheApp/MicroG-RE/main/play-services-core/src/main/res/mipmap-xxxhdpi/ic_app.png',
+      iconUrl: MICROG_RE_ICON,
       why,
     };
   if (app.tool === 'revanced')
@@ -37,7 +43,7 @@ export function companionFor(app: Pick<AppConfig, 'tool' | 'patches' | 'packageN
       packageName: REVANCED_MICROG,
       source: { type: 'github', url: 'https://github.com/ReVanced/GmsCore', assetPattern: '^app\\.revanced\\.android\\.gms-[\\w.]+-signed\\.apk$' },
       summary: "ReVanced's MicroG build, so patched Google apps can sign in.",
-      iconUrl: 'https://raw.githubusercontent.com/ReVanced/GmsCore/main/play-services-core/src/main/res/mipmap-xxxhdpi/ic_app.png',
+      iconUrl: GMSCORE_ICON,
       why,
     };
   return null;
@@ -72,9 +78,10 @@ export function companionApp(c: Companion, takenIds: string[]): AppConfig {
   };
 }
 
-/** Icon for companion apps added before they carried one (their APK icons are vector drawables F-Droid can't show). */
-export function companionIcon(app: Pick<AppConfig, 'source' | 'packageName'>): string | undefined {
-  if (/MorpheApp\/MicroG-RE/i.test(app.source.url)) return 'https://raw.githubusercontent.com/MorpheApp/MicroG-RE/main/play-services-core/src/main/res/mipmap-xxxhdpi/ic_app.png';
-  if (/ReVanced\/GmsCore/i.test(app.source.url)) return 'https://raw.githubusercontent.com/ReVanced/GmsCore/main/play-services-core/src/main/res/mipmap-xxxhdpi/ic_app.png';
+/** The icon from the app's source. Companion apps added before they carried one, or whose icon has moved, get the known one. */
+export function sourceIcon(app: Pick<AppConfig, 'source' | 'iconUrl'>): string | undefined {
+  if (app.iconUrl && !GONE.test(app.iconUrl)) return app.iconUrl;
+  if (/MorpheApp\/MicroG-RE/i.test(app.source.url)) return MICROG_RE_ICON;
+  if (/ReVanced\/GmsCore/i.test(app.source.url)) return GMSCORE_ICON;
   return undefined;
 }

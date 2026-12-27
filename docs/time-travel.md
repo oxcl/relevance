@@ -65,4 +65,4 @@ DEVICE=emulator-5554 bun scripts/time-travel/run.ts <folder> <config.json> 2026-
 
 The config is a `relevance.json`; `"patches": "recommended"` picks the recommended patches of the first day. It
 continues where it stopped. Results are in `timeline.jsonl`, `logs/` and `screens/` of the folder. Three apps over
-six months took about 2.5 hours. Test builds on GitHub go to `oxcl/relevance-test`, never to a real store.
+six months took about 2.5 hours. Test builds on GitHub go to a repository on a throwaway account, never to a real store.

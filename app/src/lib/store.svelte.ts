@@ -1,5 +1,5 @@
 import { movedUrl } from '$shared/store';
-import { companionIcon } from '$shared/companions';
+import { sourceIcon } from '$shared/companions';
 import type { AppConfig, AppState, PatchIndex, PatchSource, RelevanceConfig } from '$shared/types';
 import { ENGINE_VERSION } from '$shared/types';
 import { compareVersions } from '$shared/logic';
@@ -450,11 +450,13 @@ export async function appIconUrl(app: AppConfig): Promise<string | null> {
     if (!session.repoInfo?.private) return gh().rawUrl(session.repo, app.iconUrl);
     return gh().readBlobUrl(session.repo, app.iconUrl);
   }
-  const u = app.iconUrl || companionIcon(app);
+  const u = sourceIcon(app);
   return u ? proxied(u) : null;
 }
 
 export function proxied(url: string) {
+  // the server can't fetch from itself
+  url = url?.replace(/^https:\/\/relevance\.digga\.pw\//, '/');
   if (!url || url.startsWith('blob:') || url.startsWith('data:') || url.startsWith('/')) return url;
   return `/api/fetch?url=${encodeURIComponent(url)}`;
 }
