@@ -169,7 +169,7 @@ public final class FilterActivity extends Activity {
             }
         });
         ruleCard.addView(rule, below(12));
-        ruleCard.addView(text("Clef compares this with the title and channel of each video you play. You can also say what to leave out: “Everything except celebrity gossip”.", 13, art.soft, false), below(10));
+        ruleCard.addView(text("Jev compares this with the title and channel of each video you play. You can also say what to leave out: “Everything except celebrity gossip”.", 13, art.soft, false), below(10));
         page.addView(ruleCard, below(4));
     }
 
@@ -187,7 +187,7 @@ public final class FilterActivity extends Activity {
         keyCard.addView(top);
 
         keys = column();
-        keys.addView(text("Clef runs at OpenRouter. Create a key there and paste it here. It needs a little credit: one dollar is enough for thousands of videos.", 14, art.soft, false), below(8));
+        keys.addView(text("Jev runs at OpenRouter. Create a key there and paste it here. It needs a little credit: one dollar is enough for tens of thousands of videos.", 14, art.soft, false), below(8));
         TextView get = button("Open OpenRouter", false);
         get.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(KEYS_PAGE))));
         LinearLayout.LayoutParams wrap = below(10);
@@ -326,12 +326,12 @@ public final class FilterActivity extends Activity {
             return;
         }
         saveRule();
-        busy(connect, true, "Asking Clef…");
+        busy(connect, true, "Asking Jev…");
         background(() -> {
             String problem = null;
             try {
-                Clef.ask("Learn Python - Full Course for Beginners", "freeCodeCamp.org", "Videos about programming", k);
-            } catch (Clef.Problem p) {
+                Jev.ask("Learn Python - Full Course for Beginners", "freeCodeCamp.org", "Videos about programming", k);
+            } catch (Jev.Problem p) {
                 problem = p.getMessage();
             }
             String why = problem;
@@ -365,9 +365,9 @@ public final class FilterActivity extends Activity {
         background(() -> {
             Entry e = new Entry(id);
             try {
-                Clef.describe(e);
-                e.score = Clef.ask(e.title, e.channel, Store.rule(), Store.key());
-            } catch (Clef.Problem p) {
+                Jev.describe(e);
+                e.score = Jev.ask(e.title, e.channel, Store.rule(), Store.key());
+            } catch (Jev.Problem p) {
                 e.problem = p.getMessage();
             }
             show(() -> {
@@ -406,7 +406,7 @@ public final class FilterActivity extends Activity {
         }
         list.removeAllViews();
         if (all.isEmpty()) {
-            TextView none = text("Videos appear here as you play them, with what was decided and how sure Clef was.", 14, art.soft, false);
+            TextView none = text("Videos appear here as you play them, with what was decided and how sure Jev was.", 14, art.soft, false);
             none.setPadding(art.px(4), art.px(4), art.px(4), 0);
             list.addView(none);
         }

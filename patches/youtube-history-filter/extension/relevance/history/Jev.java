@@ -12,9 +12,9 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
-/** Cloudflare's decision model, asked through OpenRouter, and the title and channel it decides on. */
-final class Clef {
-    private static final String MODEL = "cloudflare/clef-2";
+/** TypeSafe's decision model, asked through OpenRouter, and the title and channel it decides on. */
+final class Jev {
+    private static final String MODEL = "typesafe/jev-1.16";
     private static final String QUESTION = "The user described which videos they want in their watch history in \"wanted\". "
             + "It may list several kinds; one match is enough. Does \"video\" fit that description?";
 
@@ -32,7 +32,7 @@ final class Clef {
         String body;
     }
 
-    private Clef() {
+    private Jev() {
     }
 
     /** Title and channel as the uploader wrote them. YouTube's own app may show a translated title. */
@@ -71,7 +71,7 @@ final class Clef {
                 throw new Problem("OpenRouter answered with an error (" + a.code + ")." + why, a.code >= 500);
             }
             JSONObject keep = new JSONObject(a.body).getJSONObject("answers").getJSONObject("keep");
-            if ("refusal".equals(keep.optString("type"))) throw new Problem("Clef refused to decide about this video.", false);
+            if ("refusal".equals(keep.optString("type"))) throw new Problem("Jev refused to decide about this video.", false);
             return keep.getDouble("noul");
         } catch (IOException x) {
             throw new Problem("No connection to OpenRouter.", true);
