@@ -176,7 +176,7 @@ public final class HistoryFilter {
             boolean retry = false;
             try {
                 Clef.describe(e);
-                e.score = Clef.ask(e.title, e.channel, rule, Store.account(), Store.token());
+                e.score = Clef.ask(e.title, e.channel, rule, Store.key());
                 e.verdict = e.score >= .5 ? Entry.KEPT : Entry.OUT;
             } catch (Clef.Problem p) {
                 e.problem = p.getMessage();

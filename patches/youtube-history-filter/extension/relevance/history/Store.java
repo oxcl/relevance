@@ -37,12 +37,9 @@ final class Store {
         return p == null ? "" : p.getString(key, "").trim();
     }
 
-    static String account() {
-        return get("account");
-    }
-
-    static String token() {
-        return get("token");
+    /** The key for OpenRouter. "account" and "token" were for Cloudflare in the first version. */
+    static String key() {
+        return get("openrouter");
     }
 
     static String rule() {
@@ -50,7 +47,7 @@ final class Store {
     }
 
     static boolean connected() {
-        return !account().isEmpty() && !token().isEmpty();
+        return !key().isEmpty();
     }
 
     static boolean enabled() {
@@ -78,8 +75,8 @@ final class Store {
         prefs.edit().putBoolean(key, value).apply();
     }
 
-    static void connect(String account, String token) {
-        prefs.edit().putString("account", account).putString("token", token).apply();
+    static void connect(String key) {
+        prefs.edit().putString("openrouter", key).remove("account").remove("token").apply();
     }
 
     static synchronized List<Entry> entries() {

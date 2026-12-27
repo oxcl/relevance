@@ -1,6 +1,5 @@
 package relevance.history;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -13,9 +12,9 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
-/** Cloudflare's decision model, and the title and channel it decides on. */
+/** Cloudflare's decision model, asked through OpenRouter, and the title and channel it decides on. */
 final class Clef {
-    static final String MODEL = "clef-2";
+    private static final String MODEL = "cloudflare/clef-2";
     private static final String QUESTION = "The user described which videos they want in their watch history in \"wanted\". "
             + "It may list several kinds; one match is enough. Does \"video\" fit that description?";
 
@@ -55,7 +54,7 @@ final class Clef {
     }
 
     /** How likely the video fits the description, from 0 to 1. */
-    static double ask(String title, String channel, String wanted, String account, String token) throws Problem {
+    static double ask(String title, String channel, String wanted, String key) throws Problem {
         try {
             JSONObject body = new JSONObject()
                     .put("model", MODEL)
@@ -63,20 +62,30 @@ final class Clef {
                             .put("video", new JSONObject().put("title", title).put("channel", channel))
                             .put("wanted", wanted))
                     .put("questions", new JSONObject().put("keep", new JSONObject().put("type", "noul").put("instructions", QUESTION)));
-            Answer a = request("https://api.cloudflare.com/client/v4/accounts/" + account + "/ai/run/@cf/cloudflare/" + MODEL, body.toString(), token);
-            if (a.code == 401 || a.code == 403) throw new Problem("Cloudflare refused the token. It may be mistyped, expired, or made for another account.", false);
-            JSONObject o = new JSONObject(a.body);
-            if (a.code != 200 || !o.optBoolean("success")) {
-                JSONArray errors = o.optJSONArray("errors");
-                String why = errors != null && errors.length() > 0 ? errors.getJSONObject(0).optString("message") : "";
-                if (a.code == 429) throw new Problem("Cloudflare's limit is reached for now." + (why.isEmpty() ? "" : " " + why), true);
-                throw new Problem("Cloudflare answered with an error (" + a.code + "). " + why, a.code >= 500);
+            Answer a = request("https://openrouter.ai/api/v1/decisions", body.toString(), key);
+            if (a.code == 401) throw new Problem("OpenRouter refused the key. It may be mistyped, switched off or deleted.", false);
+            if (a.code == 402) throw new Problem("Your credit at OpenRouter is used up, or the key has reached its limit.", true);
+            if (a.code != 200) {
+                String why = reason(a.body);
+                if (a.code == 429) throw new Problem("OpenRouter's limit is reached for now." + why, true);
+                throw new Problem("OpenRouter answered with an error (" + a.code + ")." + why, a.code >= 500);
             }
-            return o.getJSONObject("result").getJSONObject("answers").getJSONObject("keep").getDouble("noul");
+            JSONObject keep = new JSONObject(a.body).getJSONObject("answers").getJSONObject("keep");
+            if ("refusal".equals(keep.optString("type"))) throw new Problem("Clef refused to decide about this video.", false);
+            return keep.getDouble("noul");
         } catch (IOException x) {
-            throw new Problem("No connection to Cloudflare.", true);
+            throw new Problem("No connection to OpenRouter.", true);
         } catch (JSONException x) {
-            throw new Problem("Cloudflare's answer could not be read.", true);
+            throw new Problem("OpenRouter's answer could not be read.", true);
+        }
+    }
+
+    /** What OpenRouter says about an error. In front of it may be another server that answers with a web page. */
+    private static String reason(String body) {
+        try {
+            return " " + new JSONObject(body).getJSONObject("error").getString("message");
+        } catch (JSONException x) {
+            return "";
         }
     }
 
