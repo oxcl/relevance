@@ -4,7 +4,7 @@
   import AppIcon from './AppIcon.svelte';
   import StatusPill from './StatusPill.svelte';
   import { appState, appStatus, displayName, displayPackage, startBuild, checkUpdates } from '$lib/store.svelte';
-  import { tilt, toast, errorToast } from '$lib/ui.svelte';
+  import { toast, errorToast } from '$lib/ui.svelte';
   import { navigate } from '$lib/router.svelte';
   import { fly } from 'svelte/transition';
   let { app, i = 0 }: { app: AppConfig; i?: number } = $props();

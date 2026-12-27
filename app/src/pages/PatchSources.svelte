@@ -8,7 +8,7 @@
   import { data, patchSources, loadIndex, saveConfig, checkUpdates } from '$lib/store.svelte';
   import type { PatchToolId, PatchSource } from '$shared/types';
   import { slugify } from '$shared/logic';
-  import { ripple, toast, errorToast, timeAgo, tilt } from '$lib/ui.svelte';
+  import { ripple, toast, errorToast, timeAgo } from '$lib/ui.svelte';
 
   let addOpen = $state(false);
   let form = $state({ name: '', tool: 'revanced' as PatchToolId, url: '' });

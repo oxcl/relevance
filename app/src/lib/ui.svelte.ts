@@ -41,35 +41,6 @@ export function ripple(node: HTMLElement) {
   return { destroy: () => node.removeEventListener('pointerdown', down) };
 }
 
-/** Subtle 3D tilt toward the pointer: use:tilt */
-export function tilt(node: HTMLElement, strength = 5) {
-  if (matchMedia('(hover: none)').matches) return {};
-  let raf = 0;
-  const move = (e: PointerEvent) => {
-    const r = node.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => {
-      node.style.transform = `perspective(900px) rotateX(${-y * strength}deg) rotateY(${x * strength}deg) translateY(-3px)`;
-      node.style.setProperty('--mx', `${(x + 0.5) * 100}%`);
-      node.style.setProperty('--my', `${(y + 0.5) * 100}%`);
-    });
-  };
-  const leave = () => {
-    cancelAnimationFrame(raf);
-    node.style.transform = '';
-  };
-  node.addEventListener('pointermove', move);
-  node.addEventListener('pointerleave', leave);
-  return {
-    destroy() {
-      node.removeEventListener('pointermove', move);
-      node.removeEventListener('pointerleave', leave);
-    },
-  };
-}
-
 /**
  * Scroll region for long lists: use:scrollArea (with class="scroll-area").
  * Marks which edges still hide content so CSS can fade them, and whether it overflows at all.
@@ -104,30 +75,20 @@ export function scrollArea(node: HTMLElement) {
   };
 }
 
-/** Parallax drift for illustrations on scroll + pointer: use:parallax */
+/** Parallax drift for illustrations on scroll, never with the pointer: use:parallax */
 export function parallax(node: HTMLElement, depth = 0.08) {
   let raf = 0;
-  let px = 0;
-  let py = 0;
   const apply = () => {
-    const y = scrollY * depth;
-    node.style.transform = `translate3d(${px}px, ${y + py}px, 0)`;
+    node.style.transform = `translate3d(0, ${scrollY * depth}px, 0)`;
   };
   const onScroll = () => {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(apply);
   };
-  const onMove = (e: PointerEvent) => {
-    px = (e.clientX / innerWidth - 0.5) * -14;
-    py = (e.clientY / innerHeight - 0.5) * -8;
-    onScroll();
-  };
   addEventListener('scroll', onScroll, { passive: true });
-  if (!matchMedia('(hover: none)').matches) addEventListener('pointermove', onMove, { passive: true });
   return {
     destroy() {
       removeEventListener('scroll', onScroll);
-      removeEventListener('pointermove', onMove);
     },
   };
 }

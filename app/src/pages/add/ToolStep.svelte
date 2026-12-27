@@ -10,7 +10,7 @@
   import { loadIndex, patchSources, data } from '$lib/store.svelte';
   import { specificPatches, newestSupported, versionsFor } from '$shared/logic';
   import type { PatchToolId, ToolId, PatchDef } from '$shared/types';
-  import { ripple, tilt } from '$lib/ui.svelte';
+  import { ripple } from '$lib/ui.svelte';
 
   let { go }: { go: (d: number) => void } = $props();
   const d = draft.d;
