@@ -121,6 +121,8 @@ export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const p = url.pathname;
+    // short address of the newest Android app
+    if (p === '/android') return Response.redirect('https://github.com/oxcl/relevance/releases/latest/download/relevance.apk', 302);
     if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       if (req.method === 'OPTIONS') return new Response(null, { status: 204 });

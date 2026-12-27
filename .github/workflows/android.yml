@@ -1,0 +1,43 @@
+name: Android app
+run-name: Android app ${{ github.ref_name }}
+
+# A tag like android-v1.2.3 builds the app and publishes it. The app updates itself from these releases.
+on:
+  push:
+    tags: ['android-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the version
+        run: grep -qF "versionName = \"${GITHUB_REF_NAME#android-v}\"" app/build.gradle.kts
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.9.2'
+      - name: Test and build
+        env:
+          KEYSTORE: ${{ secrets.RELEVANCE_ANDROID_KEYSTORE_BASE64 }}
+          RELEVANCE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.RELEVANCE_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export RELEVANCE_ANDROID_KEYSTORE="$RUNNER_TEMP/relevance.jks"
+          base64 -d <<< "$KEYSTORE" > "$RELEVANCE_ANDROID_KEYSTORE"
+          gradle --console=plain testReleaseUnitTest assembleRelease
+          rm "$RELEVANCE_ANDROID_KEYSTORE"
+          mv app/build/outputs/apk/release/app-release.apk relevance.apk
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" relevance.apk --title "Relevance for Android ${GITHUB_REF_NAME#android-v}" --generate-notes --latest

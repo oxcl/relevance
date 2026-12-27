@@ -6,6 +6,7 @@
   import Switch from '$c/Switch.svelte';
   import Dialog from '$c/Dialog.svelte';
   import QR from '$c/QR.svelte';
+  import AndroidCard from '$c/AndroidCard.svelte';
   import { data, session, gh, saveConfig, signOut, publishSite } from '$lib/store.svelte';
   import { ripple, toast, errorToast, copy, downloadBlob, setTheme, theme } from '$lib/ui.svelte';
   import { navigate } from '$lib/router.svelte';
@@ -199,6 +200,8 @@
         <button class="btn outlined" onclick={exportZip} disabled={busy === 'zip'} use:ripple><Icon name="folder_zip" /> {busy === 'zip' ? 'Preparing…' : 'F-Droid repository as zip'}</button>
       </div>
     </section>
+
+    <AndroidCard repo={session.repo} />
 
     <section class="card pad">
       <h2 class="section-title"><Icon name="contrast" /> Appearance</h2>

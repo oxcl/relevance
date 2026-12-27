@@ -38,6 +38,8 @@ Live: https://relevance.digga.pw
   OIDC token and relayed to the browser over WebSocket.
 - **shared/** — data model, version selection, source adapters (APKPure, F-Droid, GitHub
   Releases, direct URL, upload) and workflow templates.
+- **android/** — the Android app: installs and updates the apps of a store, starts builds and follows them
+  ([README](android/README.md)). Download: https://relevance.digga.pw/android
 - **.github/workflows/index.yml** — indexes ReVanced, Morphe and LSPosed patch lists every 6 hours
   into the `index` branch (used for patch selection and version picking).
 

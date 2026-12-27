@@ -51,6 +51,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import pw.digga.relevance.data.Item
 import pw.digga.relevance.install.Installs
+import pw.digga.relevance.install.Progress
 import pw.digga.relevance.ui.C
 import pw.digga.relevance.ui.Detail
 import pw.digga.relevance.ui.Home
@@ -101,6 +102,20 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         Installs.ask = { runCatching { startActivity(it) } }
         model.shown()
+    }
+
+    // the question covers this page only partly, so its end shows as a resume
+    private var asked = false
+
+    override fun onPause() {
+        super.onPause()
+        asked = Installs.state.value.values.any { it is Progress.Confirm }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (asked) model.answered()
+        asked = false
     }
 
     override fun onStop() {

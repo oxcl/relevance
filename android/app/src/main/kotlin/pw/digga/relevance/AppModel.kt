@@ -31,6 +31,7 @@ import pw.digga.relevance.data.Snapshot
 import pw.digga.relevance.data.Step
 import pw.digga.relevance.data.repoFrom
 import pw.digga.relevance.install.Installs
+import pw.digga.relevance.install.Progress
 import pw.digga.relevance.install.items
 
 data class Ui(
@@ -167,7 +168,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     fun install(item: Item, release: Release? = item.state.current) = release?.let { Installs.start(app, item.app.id, it.tag) }
 
-    fun updateAll() = ui.value.items.filter { it.kind == Kind.UPDATE && Installs.state.value[it.app.id].let { p -> p == null || p is pw.digga.relevance.install.Progress.Failed } }.forEach { install(it) }
+    fun updateAll() = ui.value.items.filter { it.kind == Kind.UPDATE && Installs.state.value[it.app.id].let { p -> p == null || p is Progress.Failed } }.forEach { install(it) }
 
     fun updateSelf() = ui.value.own?.let { Installs.start(app, Installs.SELF, it) }
 
@@ -279,6 +280,18 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     fun notify(on: Boolean) {
         prefs.notify = on
         ui.update { it.copy(notify = on) }
+    }
+
+    /** Android's question is closed. A yes brings an answer once the app is installed, a no brings one at once. */
+    fun answered() {
+        val open = Installs.state.value.filterValues { it is Progress.Confirm }
+        for ((id, question) in open) {
+            Installs.set(id, Progress.Installing)
+            viewModelScope.launch {
+                delay(90_000)
+                if (Installs.state.value[id] == Progress.Installing) Installs.set(id, question)
+            }
+        }
     }
 
     fun cancel(id: String) = Installs.cancel(app, id)

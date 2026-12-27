@@ -3,6 +3,7 @@
   import Icon from '$c/Icon.svelte';
   import AppIcon from '$c/AppIcon.svelte';
   import QR from '$c/QR.svelte';
+  import AndroidCard from '$c/AndroidCard.svelte';
   import { router } from '$lib/router.svelte';
   import { loadStore, storeIcon, storeImage, safeHtml, isOwn, type StoreData } from '$lib/publicStore';
   import { BUILTIN_SOURCES, displayName } from '$lib/store.svelte';
@@ -159,6 +160,7 @@
         </div>
       </section>
       {@render fdroidCard()}
+      <AndroidCard {repo} />
     </div>
   {:else if store}
     <section class="hero index">
@@ -183,7 +185,10 @@
         <p class="muted">{query ? 'No app matches your search.' : own ? 'Your apps appear here after their first build.' : 'No apps published yet.'}</p>
       {/each}
     </div>
-    {@render fdroidCard()}
+    <div class="ways">
+      {@render fdroidCard()}
+      <AndroidCard {repo} />
+    </div>
   {/if}
 
   {#if status === 'ok'}
@@ -416,6 +421,11 @@
   td:last-child {
     text-align: right;
     width: 44px;
+  }
+  .ways {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+    gap: 20px;
   }
   .fdroid {
     display: flex;

@@ -123,7 +123,7 @@ fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, o
             }
             Card {
                 if (ui.login != null) Line(R.drawable.ic_build, if (i.app.id in ui.running) "A build is running" else "Build now", i.app.id !in ui.running) { model.build(i) }
-                Line(R.drawable.ic_open, "Change it on the website") { onLink("${Hosts.site}/app/${i.app.id}") }
+                Line(R.drawable.ic_open, "Change it on the website") { onLink("${Hosts.site}/apps/${i.app.id}") }
                 if (i.installed != null && i.kind != Kind.FOREIGN) Line(R.drawable.ic_remove, "Remove from this phone", onClick = onRemove)
             }
             Spacer(Modifier.height(24.dp).navigationBarsPadding())

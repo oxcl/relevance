@@ -8,8 +8,6 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -59,22 +57,6 @@ object Installs {
     /** Set while the app is on the screen: it can then show Android's question directly. */
     @Volatile var ask: ((Intent) -> Unit)? = null
 
-    /** Android only reports the end of an install. This shows when it goes on after the user's yes. */
-    fun follow(installer: PackageInstaller, session: Int, id: String) {
-        installer.registerSessionCallback(object : PackageInstaller.SessionCallback() {
-            override fun onCreated(sessionId: Int) {}
-            override fun onBadgingChanged(sessionId: Int) {}
-            override fun onActiveChanged(sessionId: Int, active: Boolean) {}
-            override fun onProgressChanged(sessionId: Int, progress: Float) {
-                if (sessionId == session && progress > 0) state.update { if (it[id] is Progress.Confirm) it + (id to Progress.Installing) else it }
-            }
-            override fun onFinished(sessionId: Int, success: Boolean) {
-                if (sessionId != session) return
-                installer.unregisterSessionCallback(this)
-            }
-        }, Handler(Looper.getMainLooper()))
-    }
-
     fun set(id: String, p: Progress?) = state.update { if (p == null) it - id else it + (id to p) }
 
     fun start(context: Context, id: String, tag: String, byUser: Boolean = true) {
@@ -115,7 +97,15 @@ class InstallWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         } catch (e: Problem) {
             fail(e.message!!)
         } catch (e: IOException) {
-            fail(if (e.message?.contains("ENOSPC") == true) "There isn't enough free space on the phone." else "The download broke off. Try it again.")
+            when {
+                e.message?.contains("ENOSPC") == true -> fail("There isn't enough free space on the phone.")
+                // the connection went away: Android starts the download again when it is back
+                isStopped || !byUser && runAttemptCount < 3 -> {
+                    Installs.set(id, Progress.Waiting)
+                    Result.retry()
+                }
+                else -> fail("The download broke off. Try it again.")
+            }
         }
     }
 
@@ -197,7 +187,6 @@ class InstallWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             if (Build.VERSION.SDK_INT >= 33) setPackageSource(PackageInstaller.PACKAGE_SOURCE_STORE)
         }
         val session = installer.createSession(params)
-        Installs.follow(installer, session, id)
         installer.openSession(session).use { s ->
             s.openWrite("app", 0, file.length()).use { to ->
                 file.inputStream().use { it.copyTo(to, 1 shl 16) }
