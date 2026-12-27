@@ -17,6 +17,9 @@ Title and channel are enough: compared with also sending keywords and the start 
 videos got the same decision in 49 to 57 cases, depending on the description. With several wishes in one description the
 short form was better at German videos. It misses videos whose title says nothing ("I finally did it").
 
+To use it, add a custom patch to YouTube in Relevance (tool Morphe). Name: `History filter`, bundle:
+`https://github.com/oxcl/relevance/releases/download/youtube-history-filter-1/history-filter.mpp`
+
 Build and check against YouTube versions: `bun scripts/build-patch.ts patches/youtube-history-filter out/ youtube.apk …`
 Checked with 20.51.39, 21.23.492 and 21.51.370. On an emulator, without an account, with 21.23.492 and all Morphe patches.
 
