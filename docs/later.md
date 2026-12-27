@@ -2,9 +2,36 @@
 
 Things the owner asked to be reminded of. Remove an entry when it is done.
 
+## Start here (handoff, 2026-12-27)
+
+The owner is at their PC and wants this work done by a Claude Code session running **on that PC**, not from the
+cloud. The entries below are therefore ready to start. The owner has little time: short answers, few questions.
+
+**State:** the site is live at https://relevance.digga.pw (`bun run deploy`), `main` is up to date, and the
+owner has fixed the GitHub OAuth callback and signed in. Nothing has been tested with a real repository yet.
+
+**Order**
+
+1. Android emulator with Google Play and KVM. On NixOS, Google's emulator binary doesn't run as is: add it to
+   `flake.nix` (nixpkgs `androidenv`).
+2. Run YouTube with the patch in `docs/examples/youtube-hide-voice-search.kt`: original first, then patched.
+3. A separate test repository. **Ask the owner before creating it**, unless they already agreed in this session:
+   it is public (GitHub Pages needs that on free plans), and it gets its own signing key. Never use their real
+   store for tests. The website sends an account that already has a repository from /setup to the dashboard, so
+   create it with `gh` and follow the steps in `run()` in `app/src/pages/Setup.svelte`.
+4. Publish the YouTube patch there with `publish_patch`, and follow the build until the app is in the store.
+5. The time-travel test. Suggested: YouTube, Reddit and Binary Eye, starting about 6 months back.
+
+**Useful**
+
+- MCP from a terminal: `bun run build:mcp`, then `bun scripts/mcp-call.ts <tool> '<json>'`. `REPO=owner/name`
+  connects a repository, `ANDROID_HOME` finds adb, `OUT` is the folder for screenshots.
+- APKPure had no YouTube 21.35.448 or 21.28.208, which Morphe supports; 21.23.492 and 20.26.46 were there.
+- A build signed with another key can't replace an installed app: uninstall it first (test device only).
+
 ## Time-travel test of automatic updates
 
-**Asked:** 2026-12-26. **Waiting for:** the owner being at their PC to set it up. Remind them then.
+**Asked:** 2026-12-26. **Ready to start**, see above.
 
 **Goal:** find out whether automatic updating and patching would really have worked over time. Start as if
 we were in the past, with the app version and patch bundle of that day, then move forward release by release
@@ -40,8 +67,7 @@ and let Relevance update by itself. Once it is set up, it should run without the
 
 ## Agent tools against a real repository
 
-**Asked:** 2026-12-26. **Waiting for:** GitHub access to a real Relevance repository (the owner's, or the test
-repository above). Remind them once they are at their PC.
+**Asked:** 2026-12-26. **Ready to start**, see above. Use the test repository.
 
 **Goal:** set up the MCP on the agent's own machine with `--repo owner/name`, write a YouTube patch, publish it
 with `publish_patch`, and follow the build in GitHub Actions until the app is in the store. Judge whether the
