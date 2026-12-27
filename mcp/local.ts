@@ -139,6 +139,8 @@ export async function adbPath(log?: Log): Promise<string> {
     unzip(zip, join(HOME, 'tools'));
     rmSync(zip);
   }
+  if (!(await exec(own, ['version']).then((r) => r.code === 0, () => false)))
+    throw new Error("Google's adb doesn't run on this system (NixOS, for example, needs its own build). Install adb with the system's package manager, or set ANDROID_HOME to an Android SDK, and restart the MCP server.");
   return own;
 }
 

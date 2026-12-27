@@ -1,9 +1,9 @@
 // The user's Relevance repository, with their own GitHub login (gh or a token). Nothing goes through Relevance.
 import { GitHubProvider } from '../app/src/lib/github';
-import type { AppConfig, RelevanceConfig } from '../shared/types';
-import { patchSourceFor, sourceVersions } from '../engine/build';
+import type { AppConfig, AppState, RelevanceConfig } from '../shared/types';
+import { chooseTarget, patchSourceFor, sourceVersions } from '../engine/build';
 import { BUILTIN_SOURCES, loadIndex } from '../engine/patches';
-import { pickTarget, sortVersionsDesc, specificPatches, versionsFor } from '../shared/logic';
+import { sortVersionsDesc, specificPatches, versionsFor } from '../shared/logic';
 import { isRepoName, storePath } from '../shared/store';
 import { exec } from './local';
 import { slug, verifiedBuild } from './project';
@@ -65,7 +65,7 @@ export async function patchedVersion(id: string): Promise<string | null> {
   const src = patchSourceFor(cfg, app);
   const index = src ? await loadIndex(src) : null;
   const versions = await sourceVersions(app).then((v) => v.versions, () => null);
-  return pickTarget(index, app.packageName, app.tool === 'none' ? [] : app.patches, versions, app.pin).target;
+  return (await chooseTarget(app, index, versions, { appId: app.id, status: 'never', releases: [], history: [] })).target;
 }
 
 /** Put the patch into an app's configuration. Replaces an earlier version of the same patch. */
@@ -79,6 +79,47 @@ export function attachPatch(app: AppConfig, entry: { id: string; name: string; u
   }
   app.customPatches = [...(app.customPatches || []).filter((c) => c.id !== entry.id), { ...entry, description: 'Written with an agent', enabled: true }];
   app.updatedAt = new Date().toISOString();
+}
+
+const started = new Map<string, number>();
+
+/** How the newest build of an app went: waits while it runs. */
+export async function buildStatus(appId: string, log: (l: string) => void): Promise<string> {
+  const app = await findApp(appId);
+  const gh = await github();
+  const mine = async () => (await gh.listRuns(REPO, { workflow: 'relevance-build.yml', perPage: 30 })).find((r: { appId?: string }) => r.appId === app.id);
+  let run = await mine();
+  // GitHub lists a new run a few seconds after it was started
+  const since = started.get(app.id) || 0;
+  for (let i = 0; i < 12 && (!run || Date.parse(run.createdAt) < since); i++) {
+    if (!since) break;
+    await new Promise((r) => setTimeout(r, 5000));
+    run = await mine();
+  }
+  if (run && Date.parse(run.createdAt) < since) return 'GitHub has not started the new build yet. Call build_status again in a minute.';
+  if (!run) return `${app.name} was never built in ${REPO}.`;
+  let said = '';
+  for (const end = Date.now() + 40 * 60_000; run.status !== 'completed' && Date.now() < end; ) {
+    const step = (await gh.getJobs(REPO, run.id)).flatMap((j) => j.steps).find((s) => s.status === 'in_progress')?.name || run.status;
+    if (step !== said) log(`${(said = step)}\n`);
+    await new Promise((r) => setTimeout(r, 8000));
+    run = await gh.getRun(REPO, run.id);
+  }
+  const base = (await config()).settings.relevanceUrl.replace(/\/$/, '');
+  const page = `Build log: ${base}/builds/${run.id}`;
+  if (run.status !== 'completed') return `The build of ${app.name} still runs after 40 minutes.\n${page}`;
+  const st: AppState | null = await gh.readText(REPO, `.relevance/state/${app.id}.json`).then((f) => f && JSON.parse(f.text));
+  if (run.conclusion !== 'success') {
+    const why = st?.history?.find((h) => h.runId === run!.id)?.error;
+    return `The last build of ${app.name} ended with "${run.conclusion}"${why ? `: ${why}` : '.'}\nThe store keeps ${st?.current?.version || 'nothing: there is no earlier build'}.\n${page}`;
+  }
+  const c = st?.current;
+  return [
+    `The last build of ${app.name} succeeded.`,
+    ...(c ? [`In the store: ${c.version} (version code ${c.versionCode}), published ${c.date}, ${c.patches.length} patches${c.patchVersion ? ` with ${c.tool} ${c.patchVersion}` : ''}`, `APK: ${c.url}`] : []),
+    `Store page: ${base}${storePath(REPO, app.id)}`,
+    page,
+  ].join('\n');
 }
 
 export async function publish(projectId: string, appId: string | undefined, build: boolean): Promise<string> {
@@ -110,6 +151,7 @@ export async function publish(projectId: string, appId: string | undefined, buil
   );
   const base = cfg.settings.relevanceUrl.replace(/\/$/, '');
   if (!build) return `Added to ${app.name} in ${REPO}. It will be part of the next build.\n${base}/apps/${app.id}`;
+  started.set(app.id, Date.now() - 10_000); // clocks differ a little
   await gh.dispatch(REPO, 'relevance-build.yml', { app: app.id, force: 'true', trigger: 'manual' });
-  return `Added to ${app.name} in ${REPO}, and a build was started in GitHub Actions.\nFollow it: ${base}/builds\nStore page after it finishes: ${base}${storePath(REPO, app.id)}`;
+  return `Added to ${app.name} in ${REPO}, and a build was started in GitHub Actions.\nCall build_status with app "${app.id}" to follow it, or open ${base}/builds\nStore page after it finishes: ${base}${storePath(REPO, app.id)}`;
 }

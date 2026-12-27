@@ -64,13 +64,19 @@ export async function device(a: DeviceArgs): Promise<Content[]> {
     if (!a.package || !/^[\w.]+$/.test(a.package)) throw new Error('This action needs a package name');
     return a.package;
   };
+  /** What the user sees: "package/activity", or the name of a dialog. */
+  const front = async () => (await run(['shell', 'dumpsys', 'window'], true)).text.match(/mCurrentFocus=Window\{\S+ \S+ ([^}]+)\}/)?.[1] || '';
   const settle = () => new Promise((r) => setTimeout(r, 600));
   switch (a.action) {
     case 'install': {
       if (!a.apk) throw new Error('This action needs an apk path');
       const r = await run(['install', '-r', a.apk], true, 15);
-      if (/INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match/i.test(r.text))
+      if (/INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match/i.test(r.text)) {
+        const name = r.text.match(/package ([\w.]+)/i)?.[1];
+        if (name && (await run(['shell', 'pm', 'list', 'packages', '-s', name], true)).text.split(/\s+/).includes(`package:${name}`))
+          throw new Error(`${name} came with this device, so a build with the same package name can't replace it, and uninstalling doesn't remove it. Give the build another package name (for Google apps, the MicroG or GmsCore support patch does that), or use a device without the app.`);
         throw new Error('The app is already installed with a different signature. Uninstalling it deletes its data on this device, so ask the user first, then use action "uninstall".');
+      }
       if (!/Success/.test(r.text)) throw new Error(r.text.trim());
       return text('Installed.');
     }
@@ -83,10 +89,16 @@ export async function device(a: DeviceArgs): Promise<Content[]> {
       // slow devices need a while to start the process; a crash shows up in the crash log
       for (const end = Date.now() + 30_000; Date.now() < end; ) {
         await new Promise((r) => setTimeout(r, 2500));
-        if ((await run(['shell', 'pidof', pkg()], true)).text.trim()) return text('Launched and running.');
-        if ((await run(['logcat', '-d', '-b', 'crash', '-t', '80'], true)).text.includes(pkg())) break;
+        const running = Boolean((await run(['shell', 'pidof', pkg()], true)).text.trim());
+        if ((await run(['logcat', '-d', '-b', 'crash', '-t', '80'], true)).text.includes(pkg())) return text('The app crashed on launch. Read the log.');
+        const top = running ? await front() : '';
+        if (top.startsWith(`${pkg()}/`)) return text('Launched and running.');
       }
-      return text('The app is not running after launch: it probably crashed. Read the log.');
+      {
+        const running = Boolean((await run(['shell', 'pidof', pkg()], true)).text.trim());
+        const top = (await front()) || 'nothing Relevance recognises';
+        return text(`${running ? 'The app runs, but it is not on screen' : 'The app is not running, and no crash was recorded'}. In front is: ${top}. A dialog may be in the way, or the app opened something else and closed itself (Google apps without MicroG do that). Take a screenshot.`);
+      }
     case 'stop':
       await run(['shell', 'am', 'force-stop', pkg()]);
       return text('Stopped.');
