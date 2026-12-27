@@ -205,7 +205,11 @@ fun KeyCard(key: SigningKey?, making: Boolean, saved: Boolean, onSaved: () -> Un
     var password by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch { file = withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }.takeIf { it.size < 1 shl 20 } }.getOrNull() }; problem = if (file == null) "The file can't be read." else null }
+        if (uri != null) scope.launch { file = withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }.takeIf { it.size < 1 shl 20 } }.getOrNull() }
+            problem = if (file == null) "The file can't be read." else null
+            // a copy that Relevance saved knows its password
+            file?.let { f -> withContext(Dispatchers.Default) { runCatching { SigningKey.restore(f) }.getOrNull() } }?.let { file = null; onKey(it) }
+        }
     }
     val backup = rememberSaver("relevance-signing-key.zip") { uri ->
         scope.launch {

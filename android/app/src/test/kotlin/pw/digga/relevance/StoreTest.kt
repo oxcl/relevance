@@ -161,6 +161,9 @@ class StoreTest {
         k.certificate.verify(k.certificate.publicKey)
         assertEquals(4096, (k.certificate.publicKey as java.security.interfaces.RSAPublicKey).modulus.bitLength())
         assertEquals(k.fingerprint, SigningKey.read(k.file, k.password).fingerprint)
+        // the copy the app saves opens without asking for the password
+        assertEquals(k.fingerprint, SigningKey.restore(k.backup())?.fingerprint)
+        assertEquals(null, SigningKey.restore(k.file))
         assertTrue(runCatching { SigningKey.read(k.file, "wrong") }.exceptionOrNull() is Problem)
         // for a look with other tools: RELEVANCE_TEST_OUT=folder
         System.getenv("RELEVANCE_TEST_OUT")?.let { out ->

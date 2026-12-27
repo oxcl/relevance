@@ -54,6 +54,18 @@ class SigningKey(val file: ByteArray, val password: String, val alias: String, v
     }.toByteArray()
 
     companion object {
+        /** A copy saved by [backup], which holds its own password. Nothing for any other file. */
+        fun restore(zip: ByteArray): SigningKey? {
+            var file: ByteArray? = null
+            var note = ""
+            runCatching {
+                java.util.zip.ZipInputStream(zip.inputStream()).use { z ->
+                    generateSequence { z.nextEntry }.forEach { if (it.name.endsWith(".p12")) file = z.readBytes() else if (it.name.endsWith(".txt")) note = z.readBytes().decodeToString() }
+                }
+            }
+            return read(file ?: return null, Regex("(?m)^Password: (.+)$").find(note)?.groupValues?.get(1)?.trim() ?: return null)
+        }
+
         /** RSA 4096, valid for 35 years. Takes a phone a few seconds. */
         fun make(owner: String): SigningKey {
             val random = SecureRandom()

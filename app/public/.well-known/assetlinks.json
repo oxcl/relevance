@@ -1,0 +1,6 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": { "namespace": "android_app", "package_name": "pw.digga.relevance", "sha256_cert_fingerprints": ["CD:DD:C0:73:C7:12:B9:02:B4:67:93:F4:C9:36:97:F8:DE:F2:9A:FF:85:45:2A:9A:60:30:9F:A7:5A:03:9A:A6"] }
+  }
+]

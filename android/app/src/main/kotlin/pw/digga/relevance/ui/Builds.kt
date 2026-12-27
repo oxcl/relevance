@@ -225,8 +225,8 @@ fun RunPage(id: Long, ui: Ui, model: AppModel, onBack: () -> Unit, go: (String) 
         }
     }
     val states = plan.map { state(it.first) }
-    val broke = states.indexOfFirst { it.second == "failure" || it.second == "cancelled" }
-    val part = if (done && broke >= 0) (broke + .5f) / plan.size else if (done) 1f else (states.count { it.first == "completed" } + if (states.any { it.first == "in_progress" }) .5f else 0f) / plan.size
+    val broke = if (run?.conclusion == "success") -1 else states.indexOfFirst { it.second == "failure" || it.second == "cancelled" }.takeIf { it >= 0 } ?: states.indexOfFirst { it.second == "skipped" }
+    val part = if (done && broke >= 0) (broke + if (states[broke].second == "skipped") .1f else .5f) / plan.size else if (done) 1f else (states.count { it.first == "completed" } + if (states.any { it.first == "in_progress" }) .5f else 0f) / plan.size
     // what went wrong is open right away, and so is what is happening
     fun isOpen(s: String) = open[s] ?: state(s).let { it.first == "in_progress" || it.second == "failure" }
 

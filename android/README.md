@@ -1,13 +1,16 @@
 # Relevance for Android
 
-Shows the apps of a store, installs them, keeps them up to date, starts builds and follows them.
-Native Kotlin and Jetpack Compose. The app talks only to GitHub, and to relevance.digga.pw for the sign-in.
+Does what the website does, and installs the apps and keeps them up to date on top: create a store, add apps, choose
+patches, versions, icons and texts, build and follow the log live, share recipes, manage patch lists, the signing key and
+the notifications.
+Native Kotlin and Jetpack Compose. The app talks to GitHub, to relevance.digga.pw (sign-in, app sources, build engine, live
+logs) and to the hosts that app icons and linked APKs come from.
 
 | Folder | What it does |
 | --- | --- |
-| `data/` | store files (the parts of `shared/types.ts` it needs), GitHub, settings; the token is encrypted with a key in the phone's key store |
+| `data/` | store files (`Patches.kt` changes the raw JSON, so fields the app doesn't know survive), GitHub, live logs, signing keys, settings; the token is encrypted with a key in the phone's key store |
 | `install/` | download, checks, Android's installer, the check every 4 hours, notifications |
-| `ui/` | the screens; `Grow.kt` draws the plant and the vine |
+| `ui/` | the screens; `Grow.kt` draws the plant and the vine, `Art.kt` the app icons |
 
 **Checks before an install:** the address belongs to the store's releases, the checksum matches, the package is the expected
 one, and rebuilt apps carry the store's key. If one fails, nothing is installed and the app says why.
@@ -23,8 +26,11 @@ nix develop ..#android                      # in this folder
 gradle testDebugUnitTest assembleDebug
 ```
 
-A debug build can use a test server: `am start … --es api http://10.0.2.2:8099 --es signin <token>`, and `--es check 1`
-runs the periodic check at once.
+A debug build can use a test server: `am start … --es api http://10.0.2.2:8099 --es raw … --es site … --es uploads …
+--es signin <token>`, and `--es check 1` runs the periodic check at once.
+
+Links to `relevance.digga.pw/recipe` open in the app. `app/public/.well-known/assetlinks.json` holds the fingerprint of the
+release key for that.
 
 **Release:** raise `versionName` in `app/build.gradle.kts`, then push the tag `android-v<version>`. GitHub builds, signs and
 publishes it (secrets `RELEVANCE_ANDROID_KEYSTORE_BASE64` and `RELEVANCE_ANDROID_KEYSTORE_PASSWORD`), and installed apps
