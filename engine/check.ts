@@ -1,8 +1,8 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import type { AppConfig, Attention, PatchSource, RelevanceConfig } from '../shared/types';
-import { attemptKey, configHash, downgradeText, findPatch, pickTarget, wouldDowngrade } from '../shared/logic';
+import { attemptKey, configHash, downgradeText, findPatch, wouldDowngrade } from '../shared/logic';
 import { resolveSource, sourceAutoUpdates, getDownload } from '../shared/sources';
-import { patchSourceFor, sourceDownload, sourceVersions } from './build';
+import { chooseTarget, patchSourceFor, sourceDownload, sourceVersions } from './build';
 import { notify, resolveIssues } from './notify';
 import { BUILTIN_SOURCES, indexSource, loadIndex } from './patches';
 import { env, ghApi, info, loadConfig, loadState, log, ok, putFile, REPO, shortErr, updateState, warn } from './util';
@@ -86,7 +86,7 @@ export async function checkUpdates(only?: string) {
         available = sv.versions;
         latest = sv.latest;
       }
-      const t = pickTarget(app.tool === 'revanced' || app.tool === 'morphe' ? index : null, app.packageName, app.patches, available, app.pin);
+      const t = await chooseTarget(app, index, available, st);
       let target = t.target;
       if (!target && auto) target = (await sourceDownload(app, null)).version || null;
       const changed =

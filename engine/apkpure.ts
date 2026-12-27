@@ -165,13 +165,33 @@ export function usualCert(list: Variant[]): string {
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
 }
 
+const checked = new Map<string, Promise<(Variant & { abis: string[] | null })[]>>();
+/** The files APKPure has for a version, with the processors they run on. */
+export function filesOf(pkg: string, version: string) {
+  const key = `${pkg}@${version}`;
+  let p = checked.get(key);
+  if (!p) {
+    p = apkpureVariants(pkg).then((l) => Promise.all(l.filter((v) => v.version === version).map(async (v) => ({ ...v, abis: await remoteZipNames(v.url, v.size).then((n) => n && abisOf(n)) }))));
+    p.catch(() => checked.delete(key));
+    checked.set(key, p);
+  }
+  return p;
+}
+
+/** Can recent phones run this version? They only run 64-bit code. Files that can't be read count as yes. */
+export async function runsOn64Bit(pkg: string, version: string): Promise<boolean> {
+  const cert = usualCert(await apkpureVariants(pkg));
+  const files = await filesOf(pkg, version);
+  const own = files.filter((v) => v.cert === cert);
+  return (own.length ? own : files).some((v) => !v.abis?.length || v.abis.includes('arm64-v8a'));
+}
+
 /** Download exactly `version`; returns the path of the APK or XAPK file. */
 export async function apkpureDownload(pkg: string, version: string): Promise<string> {
   const listing = await apkpureVariants(pkg);
-  const same = listing.filter((v) => v.version === version);
+  const same = await filesOf(pkg, version);
   if (!same.length) throw new Error(`APKPure doesn't offer ${pkg} ${version}`);
-  const checked = await Promise.all(same.map(async (v) => ({ ...v, abis: await remoteZipNames(v.url, v.size).then((n) => n && abisOf(n)) })));
-  const [best] = rankVariants(checked, usualCert(listing));
+  const [best] = rankVariants(same, usualCert(listing));
   const kind = best.abis?.length ? best.abis.join(', ') : best.abis ? 'any processor' : 'unknown processor';
   info(`Downloading ${pkg} ${version} from APKPure (${best.type}, ${kind}${same.length > 1 ? `, best of ${same.length} files` : ''})`);
   if (best.abis?.length && !best.abis.includes('arm64-v8a')) warn(`APKPure only has ${version} for ${best.abis.join(', ')}. Recent phones, which are 64-bit only, can't install it.`);

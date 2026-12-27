@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import type { AppConfig, AppState, PatchIndex, PatchSource, RelevanceConfig, ReleaseEntry } from '../shared/types';
-import { attemptKey, configHash, downgradeText, findPatch, needsRebuild, nextVersionCode, pickTarget, sortVersionsDesc, wouldDowngrade } from '../shared/logic';
+import { attemptKey, configHash, downgradeText, findPatch, needsRebuild, nextVersionCode, pickTarget, sortVersionsDesc, wouldDowngrade, type TargetResult } from '../shared/logic';
 import { getDownload, resolveSource } from '../shared/sources';
 import {
   BUILTIN_SOURCES,
@@ -36,7 +36,7 @@ import {
 } from './util';
 import { notify } from './notify';
 import { editManifest } from './axml';
-import { apkpureDownload, apkpureVersions } from './apkpure';
+import { apkpureDownload, apkpureVersions, runsOn64Bit } from './apkpure';
 import { apkpurePage } from '../shared/sources';
 
 export function srcCtx() {
@@ -55,6 +55,22 @@ export async function sourceVersions(app: AppConfig): Promise<{ versions: string
   }
   const si = await resolveSource(app.source, srcCtx());
   return { versions: si.versions, latest: si.latest || si.versions?.[0] };
+}
+
+/** The version to build: the newest one that all selected patches support and that recent phones can run. */
+export async function chooseTarget(app: AppConfig, index: PatchIndex | null, available: string[] | null, st: AppState): Promise<TargetResult> {
+  const patched = app.tool === 'revanced' || app.tool === 'morphe';
+  const t = pickTarget(patched ? index : null, app.packageName, patched ? app.patches : [], available, app.pin);
+  const current = st.current && (st.current.sourceVersion ?? st.current.version);
+  if (app.source.type !== 'apkpure' || app.pin || !t.target || !available?.includes(t.target) || t.target === current) return t;
+  const { pkg } = apkpurePage(app.source.url);
+  const fit = (t.supported || available).filter((v) => available.includes(v));
+  for (const v of sortVersionsDesc(fit).slice(0, 8)) {
+    if (!(await runsOn64Bit(pkg, v))) continue;
+    if (v === t.target) return t;
+    return { ...t, target: v, reason: `Newest supported version for 64-bit phones. The source has ${t.target} only for 32-bit ones, and recent phones can't install that` };
+  }
+  return t; // only 32-bit files anywhere: the download step warns about it
 }
 
 /** A concrete download for exactly `version` (or the newest one when null). Never substitutes another version. */
@@ -223,7 +239,7 @@ export async function plan(appId: string, opts: { force: boolean; trigger: Plan[
     }
   }
 
-  const t = app.tool === 'revanced' || app.tool === 'morphe' ? pickTarget(index, app.packageName, app.patches, available, app.pin) : pickTarget(null, app.packageName, [], available, app.pin);
+  const t = await chooseTarget(app, index, available, opts.force ? { ...state, current: undefined } : state);
   if (t.conflict) throw Object.assign(new Error(t.reason), { attention: 'no-compatible-version' });
   log(`Target version: ${t.target ?? 'latest'} — ${t.reason}`);
   const attempt = (target: string | null | undefined) => writeJson(`${WORK}/attempt.json`, { key: attemptKey(target, available, index?.version, hash), version: target });
