@@ -24,6 +24,8 @@ async function sha256(file: string) {
 
 export async function apkeepBin(): Promise<string> {
   if (bin) return bin;
+  // systems that can't run the official build, such as NixOS, bring their own
+  if (process.env.RELEVANCE_APKEEP) return (bin = process.env.RELEVANCE_APKEEP);
   const build = BUILDS[`${process.platform}-${process.arch}`];
   if (!build) throw new Error(`APKPure downloads don't work on this computer (${process.platform} ${process.arch}). Ask the user to download the APK in a browser, e.g. from APKPure or APKMirror, and pass its path as file.`);
   const file = join(WORK, 'tools', `apkeep-${VERSION}${process.platform === 'win32' ? '.exe' : ''}`);
@@ -34,6 +36,9 @@ export async function apkeepBin(): Promise<string> {
   const got = await sha256(file);
   if (got !== build.sha256) throw new Error(`apkeep checksum mismatch (${got}); refusing to run it`);
   chmodSync(file, 0o755);
+  await run(file, ['--version'], { quiet: true }).catch(() => {
+    throw new Error('The official apkeep build does not run on this system (NixOS, for example). Install apkeep with the system package manager and set RELEVANCE_APKEEP to its path.');
+  });
   bin = file;
   return file;
 }

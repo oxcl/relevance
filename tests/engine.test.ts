@@ -220,3 +220,15 @@ test("APKPure's alternate uploads are never the newest version", async () => {
   expect(regularVersions(['21.51.370', '21.51.370-SECONDARY', '21.44.534-EXTENDED', '21.9.1'])).toEqual(['21.51.370', '21.9.1']);
   expect(regularVersions(['1.0-SECONDARY'])).toEqual(['1.0-SECONDARY']);
 });
+
+test('every patch follows its own bundle, and patches that were skipped are noticed', async () => {
+  const { patchArgs, notApplied } = await import('../engine/build');
+  const bundles = [
+    { file: 'a.mpp', patches: [{ name: 'Theme', options: { dark: '#000', light: '' } }, { name: 'Hide ads' }] },
+    { file: 'b.mpp', patches: [{ name: 'Mine' }] },
+  ];
+  expect(patchArgs('morphe', bundles)).toEqual(['-p', 'a.mpp', '-e', 'Theme', '-Odark=#000', '-e', 'Hide ads', '-p', 'b.mpp', '-e', 'Mine']);
+  expect(patchArgs('revanced', [bundles[1]])).toEqual(['-p', 'b.mpp', '-b', '-e', 'Mine']);
+  expect(notApplied('morphe', 'INFO: Applying 1 patches...\nINFO: Applied: Mine \n', ['Theme', 'Hide ads', 'Mine'])).toEqual(['Theme', 'Hide ads']);
+  expect(notApplied('revanced', 'INFO: "Hide ads" disabled \nINFO: "Mine" succeeded \n', ['Hide ads', 'Mine'])).toEqual(['Hide ads']);
+});

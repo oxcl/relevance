@@ -15,7 +15,8 @@ export interface Companion {
 const MICROG_PKG = 'app.revanced.android.gms';
 
 export function companionFor(app: Pick<AppConfig, 'tool' | 'patches' | 'packageName' | 'name'>): Companion | null {
-  if (!app.patches.some((p) => p.name === 'GmsCore support')) return null;
+  // Morphe calls it "MicroG support" since its 2.x patches
+  if (!app.patches.some((p) => p.name === 'GmsCore support' || p.name === 'MicroG support')) return null;
   const why = `${app.name} patched without root can't use Google Play services, so it needs MicroG for sign-in, notifications and casting.`;
   if (app.tool === 'morphe')
     return {

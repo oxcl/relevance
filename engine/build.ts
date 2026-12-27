@@ -518,6 +518,31 @@ export async function brandWithPatches(app: AppConfig, index: PatchIndex | null,
   return done;
 }
 
+type Selected = { name: string; options?: Record<string, unknown> };
+
+/**
+ * Arguments that load the bundles and switch the patches on. Morphe ties `-e` and `-O` to the `-p` before them,
+ * so every patch has to follow the bundle it comes from; for ReVanced the order doesn't matter.
+ */
+export function patchArgs(tool: 'revanced' | 'morphe', bundles: { file: string; patches: Selected[] }[]): string[] {
+  const args: string[] = [];
+  for (const b of bundles) {
+    args.push('-p', b.file, ...(tool === 'revanced' ? ['-b'] : []));
+    for (const p of b.patches) {
+      args.push('-e', p.name);
+      for (const [k, v] of Object.entries(p.options || {})) if (v !== undefined && v !== '' && v !== null) args.push(`-O${k}=${optionArg(v)}`);
+    }
+  }
+  return args;
+}
+
+/** The patches that the patcher doesn't report as applied. Both tools skip unknown names without failing. */
+export function notApplied(tool: 'revanced' | 'morphe', output: string, wanted: string[]): string[] {
+  const re = tool === 'morphe' ? /^INFO: Applied: (.+?)\s*$/gm : /^INFO: "(.+)" succeeded\s*$/gm;
+  const done = new Set([...output.matchAll(re)].map((m) => m[1]));
+  return [...new Set(wanted)].filter((n) => !done.has(n.trim()));
+}
+
 export async function patch(appId: string) {
   const cfg = loadConfig();
   const app = getApp(cfg, appId);
@@ -551,29 +576,26 @@ export async function patch(appId: string) {
     if (!ps) throw new Error(`No ${app.tool} patch source configured`);
     const cli = await fetchCli(app.tool);
     const main = await fetchBundle(ps);
-    const bundles = [main.file];
+    const bundles: { file: string; patches: Selected[] }[] = [{ file: main.file, patches: [] }];
     for (const c of custom) {
-      const b = await fetchBundle({ tool: app.tool, url: c.url, id: c.id });
-      if (!bundles.includes(b.file)) bundles.push(b.file);
+      const { file } = await fetchBundle({ tool: app.tool, url: c.url, id: c.id });
+      let b = bundles.find((x) => x.file === file);
+      if (!b) bundles.push((b = { file, patches: [] }));
+      b.patches.push(...(c.patchNames?.length ? c.patchNames : [c.name]).map((name) => ({ name })));
     }
-    const args = ['-jar', cli, 'patch'];
-    for (const b of bundles) args.push('-p', b, ...(app.tool === 'revanced' ? ['-b'] : []));
-    args.push('--exclusive');
     const selected = app.patches.map((x) => ({ name: x.name, options: { ...(x.options || {}) } as Record<string, unknown> }));
     const handled = await brandWithPatches(app, await loadIndex(ps), selected);
-    for (const sel of selected) {
-      args.push('-e', sel.name);
-      for (const [k, v] of Object.entries(sel.options)) {
-        if (v === undefined || v === '' || v === null) continue;
-        args.push(`-O${k}=${optionArg(v)}`);
-      }
-    }
+    bundles[0].patches.unshift(...selected);
     writeJson(`${WORK}/branding.json`, handled);
-    for (const c of custom) for (const n of c.patchNames?.length ? c.patchNames : [c.name]) args.push('-e', n);
+    const args = ['-jar', cli, 'patch', ...patchArgs(app.tool, bundles), '--exclusive'];
+    const wanted = bundles.flatMap((b) => b.patches.map((x) => x.name));
     if (app.pin) args.push('-f');
     args.push('-o', out, '-t', `${WORK}/tmp`, input);
-    log(`Applying ${app.patches.length + custom.length} patches with ${ps.name} ${main.version}`);
-    await run('java', args);
+    log(`Applying ${wanted.length} patches with ${ps.name} ${main.version}`);
+    const missing = notApplied(app.tool, await run('java', args), wanted);
+    if (missing.length)
+      throw new Error(`${missing.length} of ${wanted.length} patches were not applied: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ', …' : ''}`);
+    ok(`All ${wanted.length} patches applied`);
   }
   if (!existsSync(out)) throw new Error('Patching produced no APK');
   ok(`Patched APK ready (${(statSync(out).size / 1048576).toFixed(1)} MB)`);
