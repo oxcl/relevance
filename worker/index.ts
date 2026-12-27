@@ -32,6 +32,30 @@ async function hmac(secret: string, data: string) {
   return b64url(await crypto.subtle.sign('HMAC', key, enc.encode(data)));
 }
 
+// ------------------------------------------------------------------ sign-in of the Android app
+
+/** Ties GitHub's code to the app that started the sign-in, without keeping anything on the server. */
+const appSeal = (secret: string, code: string, challenge: string) => hmac(`android:${secret}`, `${code}.${challenge}`);
+
+function same(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+/** Browsers may only open an app after a tap, so there is a button besides the automatic attempt. */
+function appPage(link: string) {
+  const href = link.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return new Response(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Back to Relevance</title>
+<meta http-equiv="refresh" content="0; url=${href}">
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:20px;font:500 17px/1.5 Figtree,system-ui;background:light-dark(#fcf2e6,#1b1612);color:light-dark(#3b281c,#f3e9dc)}a{padding:15px 28px;border-radius:18px;background:light-dark(#6b7028,#c3cd86);color:light-dark(#fffaf0,#2b310c);text-decoration:none;font-weight:700}</style></head>
+<body><img src="/logo.svg" alt="" width="72" height="72"><div>You are signed in to GitHub.</div><a href="${href}">Back to the app</a></body></html>`,
+    { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Set-Cookie': 'rv_oauth=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0' } },
+  );
+}
+
 function cookie(req: Request, name: string) {
   return req.headers.get('Cookie')?.match(new RegExp(`(?:^|; )${name}=([^;]+)`))?.[1];
 }
@@ -107,7 +131,10 @@ export default {
       if (p === '/api/auth/login') {
         if (!env.GITHUB_CLIENT_ID) return err('GitHub sign-in is not configured on this server', 503);
         const state = b64url(crypto.getRandomValues(new Uint8Array(18)));
-        const ret = url.searchParams.get('return') || '/';
+        // the Android app gets the code back instead of a token, bound to the secret it made up for this sign-in
+        const challenge = url.searchParams.get('challenge');
+        if (challenge && !/^[\w-]{43}$/.test(challenge)) return err('Bad challenge');
+        const ret = challenge ? `app:${challenge}` : url.searchParams.get('return') || '/';
         const auth = new URL('https://github.com/login/oauth/authorize');
         auth.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
         auth.searchParams.set('redirect_uri', `${url.origin}/api/auth/callback`);
@@ -126,6 +153,13 @@ export default {
         const c = cookie(req, 'rv_oauth') || '';
         const [state, ret] = c.split('.');
         if (!state || state !== url.searchParams.get('state')) return Response.redirect(`${url.origin}/?auth_error=state`, 302);
+        const back = decodeURIComponent(ret || '/');
+        if (back.startsWith('app:')) {
+          const code = url.searchParams.get('code');
+          if (!code || !env.GITHUB_CLIENT_SECRET) return Response.redirect(`${url.origin}/?auth_error=${encodeURIComponent(url.searchParams.get('error') || 'code')}`, 302);
+          const seal = await appSeal(env.GITHUB_CLIENT_SECRET, code, back.slice(4));
+          return appPage(`relevance://auth?${new URLSearchParams({ code, seal })}`);
+        }
         const r = await fetch('https://github.com/login/oauth/access_token', {
           method: 'POST',
           headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -147,6 +181,21 @@ export default {
             'Cache-Control': 'no-store',
           },
         });
+      }
+      // the app trades its code for the token. Another app that caught the code doesn't have the verifier.
+      if (p === '/api/auth/app' && req.method === 'POST') {
+        const b: any = await req.json().catch(() => ({}));
+        if (![b.code, b.seal, b.verifier].every((x) => typeof x === 'string' && x.length < 500) || !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return err('Bad request');
+        const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(b.verifier))));
+        if (!same(b.seal, await appSeal(env.GITHUB_CLIENT_SECRET, b.code, challenge))) return err('This sign-in was started by another app', 403);
+        const r = await fetch('https://github.com/login/oauth/access_token', {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code: b.code, redirect_uri: `${url.origin}/api/auth/callback` }),
+        });
+        const j: any = await r.json();
+        if (!j.access_token) return err(j.error_description || 'GitHub did not complete the sign-in', 400);
+        return json({ token: j.access_token }, 200, { 'Cache-Control': 'no-store' });
       }
       if (p === '/api/auth/revoke' && req.method === 'POST') {
         const token = bearer(req);
