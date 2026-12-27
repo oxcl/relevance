@@ -33,6 +33,12 @@
     flex: 1;
     min-width: 0;
   }
+  h2 {
+    margin-bottom: 10px;
+    font-size: 1.32rem;
+    font-weight: 800;
+    color: var(--ink);
+  }
   p {
     margin: 0 0 12px;
   }
@@ -40,11 +46,5 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-  @media (max-width: 520px) {
-    .app {
-      flex-direction: column;
-      align-items: flex-start;
-    }
   }
 </style>

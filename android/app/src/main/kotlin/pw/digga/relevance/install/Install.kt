@@ -208,7 +208,8 @@ class InstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val question = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                // no new task: the question stays on top of this app until it is answered, and can't be left behind
+                question.flags = question.flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv()
                 Installs.set(id, Progress.Confirm(question))
                 Installs.ask?.invoke(question) ?: Notes.confirm(context, id, question)
             }

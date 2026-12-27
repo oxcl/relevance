@@ -34,7 +34,7 @@ jobs:
         run: |
           export RELEVANCE_ANDROID_KEYSTORE="$RUNNER_TEMP/relevance.jks"
           base64 -d <<< "$KEYSTORE" > "$RELEVANCE_ANDROID_KEYSTORE"
-          gradle --console=plain testReleaseUnitTest assembleRelease
+          gradle --console=plain testDebugUnitTest assembleRelease
           rm "$RELEVANCE_ANDROID_KEYSTORE"
           mv app/build/outputs/apk/release/app-release.apk relevance.apk
       - name: Publish
