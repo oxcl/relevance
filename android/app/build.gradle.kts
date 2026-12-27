@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // 1.2.3 becomes 10203; the app compares release tags the same way
-        versionName = "1.0.1"
+        versionName = "1.0.2"
         versionCode = versionName!!.split('.').fold(0) { n, part -> n * 100 + part.toInt() }
     }
     buildFeatures {

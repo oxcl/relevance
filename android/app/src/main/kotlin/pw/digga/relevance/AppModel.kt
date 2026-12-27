@@ -105,7 +105,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
                 if (ui.value.repo != repo) return@launch
                 prefs.snapshot = s
                 ui.update { it.copy(snapshot = s, items = app.items(s)) }
-                runCatching { hub.newerSelf() }.getOrNull()?.let { tag -> ui.update { it.copy(own = tag) } }
+                lookForSelf()
             } catch (e: Problem) {
                 ui.update { it.copy(error = e.message) }
             } finally {
@@ -114,6 +114,8 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
             watch()
         }
     }
+
+    private suspend fun lookForSelf() = runCatching { hub.newerSelf() }.getOrNull()?.let { tag -> ui.update { it.copy(own = tag) } }
 
     /** Follows running builds while the app is on the screen. Needs a sign-in, because GitHub limits anonymous requests. */
     private fun watch(expect: String? = null) {
@@ -184,6 +186,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
                 prefs.snapshot = s
                 ui.update { it.copy(repo = repo, snapshot = s, items = app.items(s), stores = null, running = emptyMap()) }
                 watch()
+                lookForSelf()
             } catch (e: Problem) {
                 ui.update { it.copy(error = e.message) }
             } finally {
