@@ -11,6 +11,7 @@ const TYPE_STRING = 0x03;
 
 const ATTR = {
   label: 0x01010001,
+  versionCode: 0x0101021b,
   name: 0x01010003,
   permission: 0x01010006,
   taskAffinity: 0x01010012,
@@ -165,6 +166,7 @@ const walk = (e: Elem, f: (e: Elem) => void) => {
 export interface ManifestEdit {
   packageName?: string;
   label?: string;
+  versionCode?: number;
 }
 
 /** Rewrite a binary manifest. Returns the new bytes and what changed (for the log). */
@@ -220,6 +222,15 @@ export function editManifest(input: Buffer, edit: ManifestEdit): { bytes: Buffer
       } else if (t === app) throw new Error('The <application> element has no label to replace');
     }
     changes.push(`label → "${edit.label}" (${n} place${n === 1 ? '' : 's'})`);
+  }
+
+  if (edit.versionCode !== undefined) {
+    const a = attr(manifest, ATTR.versionCode);
+    if (!a) throw new Error('The manifest has no version code');
+    changes.push(`version code ${a.data} → ${edit.versionCode}`);
+    b.writeInt32LE(-1, a.off + 8);
+    b[a.off + 15] = 0x10; // decimal int
+    b.writeUInt32LE(edit.versionCode, a.off + 16);
   }
 
   const newPkg = edit.packageName;
@@ -297,9 +308,11 @@ export function readManifest(input: Buffer) {
   const { pool, root } = parse(input);
   let pkg = '';
   let label: string | undefined;
+  let versionCode = 0;
   walk(root, (e) => {
     if (e.name === 'manifest') {
       const a = e.attrs.find((x) => x.name === 'package' && !x.resId);
+      versionCode = e.attrs.find((x) => x.resId === ATTR.versionCode)?.data ?? 0;
       if (a) pkg = pool.strings[a.type === TYPE_STRING ? a.data : a.raw];
     }
     if (e.name === 'application') {
@@ -307,5 +320,5 @@ export function readManifest(input: Buffer) {
       if (a && a.type === TYPE_STRING) label = pool.strings[a.data];
     }
   });
-  return { packageName: pkg, label };
+  return { packageName: pkg, label, versionCode };
 }

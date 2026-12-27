@@ -93,7 +93,10 @@ test('binary manifest edit renames package, label, authorities and permissions',
   expect(m.label).toBe('Eye Mod');
   // re-parsing the output must work and a second edit must be stable
   const again = editManifest(r.bytes, { label: 'Eye Mod 2' });
-  expect(readManifest(again.bytes)).toEqual({ packageName: 'de.markusfisch.android.binaryeye.mod', label: 'Eye Mod 2' });
+  expect(readManifest(again.bytes)).toMatchObject({ packageName: 'de.markusfisch.android.binaryeye.mod', label: 'Eye Mod 2' });
+  const code = readManifest(src).versionCode;
+  expect(code).toBeGreaterThan(100);
+  expect(readManifest(editManifest(again.bytes, { versionCode: 2100518400 }).bytes)).toEqual({ packageName: 'de.markusfisch.android.binaryeye.mod', label: 'Eye Mod 2', versionCode: 2100518400 });
 });
 
 test('store links and downloads', async () => {
@@ -216,7 +219,7 @@ test('repositories follow the site to its new address', async () => {
 });
 
 test("APKPure's alternate uploads are never the newest version", async () => {
-  const { regularVersions } = await import('../engine/apkeep');
+  const { regularVersions } = await import('../engine/apkpure');
   expect(regularVersions(['21.51.370', '21.51.370-SECONDARY', '21.44.534-EXTENDED', '21.9.1'])).toEqual(['21.51.370', '21.9.1']);
   expect(regularVersions(['1.0-SECONDARY'])).toEqual(['1.0-SECONDARY']);
 });
@@ -231,4 +234,45 @@ test('every patch follows its own bundle, and patches that were skipped are noti
   expect(patchArgs('revanced', [bundles[1]])).toEqual(['-p', 'b.mpp', '-b', '-e', 'Mine']);
   expect(notApplied('morphe', 'INFO: Applying 1 patches...\nINFO: Applied: Mine \n', ['Theme', 'Hide ads', 'Mine'])).toEqual(['Theme', 'Hide ads']);
   expect(notApplied('revanced', 'INFO: "Hide ads" disabled \nINFO: "Mine" succeeded \n', ['Hide ads', 'Mine'])).toEqual(['Hide ads']);
+});
+
+test("APKPure's files: the developer's key first, then 64-bit, then whole APKs", async () => {
+  const { abisOf, parseListing, rankVariants, usualCert } = await import('../engine/apkpure');
+  const listing = parseListing(new Uint8Array(readFileSync('tests/fixtures/apkpure-listing.bin')), 'com.google.android.youtube');
+  const same = listing.filter((v) => v.version === '20.51.39');
+  expect(same.map((v) => [v.type, v.cert.slice(0, 8), v.size])).toEqual([['XAPK', '4ba713df', 110954045], ['XAPK', '24bb24c0', 133588610], ['APK', '24bb24c0', 170753572]]);
+  const abis = [['armeabi-v7a'], ['arm64-v8a'], ['arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64']];
+  const cert = usualCert(listing);
+  expect(rankVariants(same.map((v, i) => ({ ...v, abis: abis[i] })), cert).map((v) => v.size)).toEqual([170753572, 133588610, 110954045]);
+  expect(rankVariants(same.slice(0, 2).map((v, i) => ({ ...v, cert, abis: abis[i] })), cert)[0].size).toBe(133588610);
+  expect(abisOf(['config.arm64_v8a.apk', 'com.a.b.apk', 'config.en.apk'])).toEqual(['arm64-v8a']);
+  expect(abisOf(['lib/x86_64/a.so', 'lib/arm64-v8a/a.so', 'classes.dex'])).toEqual(['x86_64', 'arm64-v8a']);
+});
+
+test('version codes always rise, so that phones and F-Droid see every build as an update', async () => {
+  const { nextVersionCode, MAX_CODE } = await import('../shared/logic');
+  const now = Date.UTC(2026, 6, 1);
+  expect(nextVersionCode(175, '1.75.0', null)).toEqual({ code: 175, reinstall: false });
+  expect(nextVersionCode(176, '1.76.0', { version: '1.75.0', versionCode: 175 }).code).toBe(176);
+  // new patches, same app
+  expect(nextVersionCode(175, '1.75.0', { version: '1.75.0', versionCode: 175 }).code).toBe(176);
+  expect(nextVersionCode(176, '1.76.0', { version: '1.75.0', versionCode: 178 }).code).toBe(179);
+  // a patch that sets the maximum
+  const a = nextVersionCode(MAX_CODE, '2026.14.0', null, now).code;
+  expect(a).toBe(2100000000 + 181 * 1440);
+  expect(nextVersionCode(MAX_CODE, '2026.14.0', { version: '2026.14.0', versionCode: a }, now).code).toBe(a + 1);
+  expect(nextVersionCode(MAX_CODE, '2026.15.0', { version: '2026.14.0', versionCode: MAX_CODE }, now)).toEqual({ code: a, reinstall: true });
+  // an older app on purpose keeps its own number
+  expect(nextVersionCode(170, '1.70.0', { version: '1.75.0', versionCode: 175 })).toEqual({ code: 170, reinstall: false });
+});
+
+test('automatic updates never go back to an older version', async () => {
+  const { wouldDowngrade, attemptKey } = await import('../shared/logic');
+  const st = { appId: 'yt', status: 'ok', releases: [], history: [], configHash: 'h', current: { version: '21.13.164' } } as any;
+  expect(wouldDowngrade(st, '20.51.39', 'h')).toBe(true);
+  expect(wouldDowngrade(st, '21.23.492', 'h')).toBe(false);
+  expect(wouldDowngrade(st, '20.51.39', 'other')).toBe(false); // the owner changed something
+  expect(wouldDowngrade(st, '20.51.39', 'h', '20.51.39')).toBe(false); // or asked for this version
+  expect(wouldDowngrade({ ...st, current: { version: 'nightly-9' } }, 'nightly-10', 'h')).toBe(false);
+  expect(attemptKey('1', ['1'], 'a', 'h')).not.toBe(attemptKey('1', [], 'a', 'h'));
 });

@@ -12,6 +12,8 @@ export async function notify(cfg: RelevanceConfig, app: AppConfig, st: AppState)
     'selection-changed': 'your patch selection needs a review',
     'no-compatible-version': 'no compatible version available',
     'signature-changed': "the original app's signature doesn't match",
+    'check-failed': 'looking for updates fails',
+    reinstall: 'uninstall once before updating',
   };
   const title = `${app.customize?.name || app.name}: ${what[att.kind] || 'needs attention'}`;
   const body = [
@@ -22,7 +24,7 @@ export async function notify(cfg: RelevanceConfig, app: AppConfig, st: AppState)
     `- Open in Relevance: ${appUrl}`,
     `- Build log: ${runUrl}`,
     '',
-    'The last good build stays published until you act.',
+    ...(att.kind === 'reinstall' ? [] : ['The last good build stays published until you act.']),
   ].join('\n');
 
   if (n.issue) {
@@ -56,15 +58,15 @@ export async function notify(cfg: RelevanceConfig, app: AppConfig, st: AppState)
   void env;
 }
 
-/** Close open Relevance issues for an app after a successful build. */
-export async function resolveIssues(app: AppConfig) {
+/** Close open Relevance issues for an app. */
+export async function resolveIssues(app: AppConfig, why = 'a new build was published successfully') {
   try {
     const existing: any[] = await ghApi(`/repos/${REPO}/issues?state=open&labels=relevance&per_page=50`);
     const name = app.customize?.name || app.name;
     for (const i of existing.filter((i) => i.title.startsWith(`${name}:`))) {
       await ghApi(`/repos/${REPO}/issues/${i.number}/comments`, {
         method: 'POST',
-        body: JSON.stringify({ body: `Resolved — a new build was published successfully (run ${RUN_ID}).` }),
+        body: JSON.stringify({ body: `Resolved — ${why} (run ${RUN_ID}).` }),
       });
       await ghApi(`/repos/${REPO}/issues/${i.number}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed' }) });
     }

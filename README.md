@@ -21,8 +21,8 @@ Live: https://relevance.digga.pw
 
 - **app/** — the web app (Svelte 5 + Vite). All data lives in the user's repository.
 - **engine/** — the build engine, bundled to one file and committed into each user's repository.
-  APKPure apps are listed and downloaded with EFF's [apkeep](https://github.com/EFForg/apkeep)
-  (pinned by SHA-256), because APKPure's website challenges CI runners.
+  APKPure apps are listed and downloaded through the API of APKPure's own app, because its website challenges
+  CI runners. Of several files for one version, the one with the developer's key and 64-bit code is taken.
   Steps: plan → fetch (merges XAPK/APKS with APKEditor) → patch (ReVanced CLI, Morphe CLI, LSPatch)
   → customize (apktool: name, package, icon) → sign (apksigner) → publish (GitHub release)
   → site (fdroidserver index, plus redirects from old store links).

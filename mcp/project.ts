@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameS
 import { join } from 'node:path';
 import { HOME } from './env';
 import { sourceDownload, sourceVersions, zipEntries } from '../engine/build';
-import { apkeepDownload } from '../engine/apkeep';
+import { apkpureDownload } from '../engine/apkpure';
 import { parseListPatches } from '../engine/patches';
 import { download } from '../engine/util';
 import type { AppConfig } from '../shared/types';
@@ -60,9 +60,9 @@ export async function openApp(opts: { app?: AppConfig; version?: string; patched
         throw new Error(`Version ${want} of ${opts.app!.packageName} is not available there. Pass one of these as version: ${(near.length ? near : all).slice(0, 80).join(', ')}`);
       });
       log(`Downloading ${opts.app.name} ${d.version || ''}\n`);
-      if (d.url.startsWith('apkeep:')) {
-        const [pkg, ver] = d.url.slice(7).split('@');
-        raw = await apkeepDownload(pkg, ver);
+      if (d.url.startsWith('apkpure:')) {
+        const [pkg, ver] = d.url.slice(8).split('@');
+        raw = await apkpureDownload(pkg, ver);
       } else await download(d.url, raw);
     } else throw new Error('Pass app, url or file');
 

@@ -22,8 +22,7 @@
       in
       {
         devShells.emulator = pkgs.mkShell {
-          packages = [ android.androidsdk pkgs.jdk21_headless pkgs.bun pkgs.nodejs_22 pkgs.gh pkgs.zip pkgs.unzip pkgs.python3 pkgs.apkeep ];
-          RELEVANCE_APKEEP = "${pkgs.apkeep}/bin/apkeep";
+          packages = [ android.androidsdk pkgs.jdk21_headless pkgs.bun pkgs.nodejs_22 pkgs.gh pkgs.zip pkgs.unzip pkgs.python3 ];
           ANDROID_HOME = "${android.androidsdk}/libexec/android-sdk";
           ANDROID_SDK_ROOT = "${android.androidsdk}/libexec/android-sdk";
         };
@@ -40,10 +39,7 @@
             libwebp
             imagemagick
             python3
-            apkeep
           ];
-          # the official apkeep build doesn't run on NixOS
-          RELEVANCE_APKEEP = "${pkgs.apkeep}/bin/apkeep";
         };
       });
 }

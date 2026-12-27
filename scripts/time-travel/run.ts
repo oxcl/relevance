@@ -1,7 +1,7 @@
 // Replays months of automatic updates with the real engine: every day the update check runs with only what existed
 // on that day, and whatever it queues is built, published and installed over the previous build on an emulator.
 // Usage: bun scripts/time-travel/run.ts <dir> <config.json> <from YYYY-MM-DD> <to YYYY-MM-DD>
-// Needs ANDROID_HOME, RELEVANCE_APKEEP and a GitHub token (gh); DEVICE=<serial> turns on the install and start test.
+// Needs ANDROID_HOME and a GitHub token (gh); DEVICE=<serial> turns on the install and start test.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -92,10 +92,9 @@ function engine(at: number, args: string[], extra: Record<string, string> = {}) 
     encoding: 'utf8',
     maxBuffer: 1 << 28,
     env: {
-      PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'C.UTF-8', ANDROID_HOME: process.env.ANDROID_HOME,
+      JAVA_TOOL_OPTIONS: process.env.JAVA_TOOL_OPTIONS || '', PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'C.UTF-8', ANDROID_HOME: process.env.ANDROID_HOME,
       GITHUB_REPOSITORY: REPO, GITHUB_REF_NAME: 'main', GITHUB_RUN_ID: String(run), GITHUB_TOKEN: 'replay',
       RELEVANCE_KEYSTORE: k.p12, RELEVANCE_KEYSTORE_PASSWORD: k.password,
-      RELEVANCE_APKEEP: join(here, 'apkeep.mjs'), REPLAY_APKEEP: process.env.RELEVANCE_APKEEP,
       REPLAY_NOW: new Date(at).toISOString(), REPLAY_DIR: DIR, REPLAY_GITHUB_TOKEN: token, ...extra,
     } as any,
   });
@@ -140,11 +139,12 @@ const adb = (...a: string[]) => {
 const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 async function phone(day: string, id: string, apk: string, pkg: string) {
   const before = adb('shell', 'dumpsys', 'package', pkg).match(/versionName=(\S+)/)?.[1];
-  const out = adb('install', '-r', apk);
+  const out = adb('install', '-r', '-g', apk);
   const installed = /^Success/m.test(out);
   const install = installed ? 'ok' : (out.match(/INSTALL_\w+[^\]\n]*/)?.[0] || out.trim().slice(-200));
   if (!installed && !before) return { install, starts: false };
   adb('shell', 'am', 'force-stop', pkg);
+  adb('shell', 'input', 'keyevent', 'HOME');
   adb('logcat', '-b', 'crash', '-c');
   adb('shell', 'monkey', '-p', pkg, '-c', 'android.intent.category.LAUNCHER', '1');
   await wait(25);
@@ -161,7 +161,6 @@ async function phone(day: string, id: string, apk: string, pkg: string) {
 // ------------------------------------------------------------------ the days
 
 await setUp();
-if (process.env.PREPARE) process.exit(0);
 mkdirSync(join(DIR, 'logs'), { recursive: true });
 const progress = read(join(DIR, 'progress.json'), { next: from, review: {} });
 for (let day = progress.next; day <= to; ) {
@@ -192,7 +191,13 @@ for (let day = progress.next; day <= to; ) {
   gh.dispatches = [];
   save(join(DIR, 'github.json'), gh);
   const warnings = check.out.split('\n').filter((l) => l.startsWith('::warning::')).map((l) => l.slice(11));
-  if (!check.ok || warnings.length) event({ day, kind: 'check', ok: check.ok, warnings });
+  if (!check.ok) event({ day, kind: 'check-crashed', warnings });
+  for (const a of cfg.apps) {
+    const now = stateOf(a.id);
+    const was = before[a.id];
+    if (now.notice !== was.notice) event({ day, app: a.id, kind: now.attention ? 'told-owner' : 'cleared', why: now.attention?.kind, message: now.attention?.message });
+    if (now.checkFailingSince && !was.checkFailingSince) event({ day, app: a.id, kind: 'check-failed', warnings });
+  }
 
   for (const { app: id, trigger } of queue) {
     const t = Date.now();
@@ -204,7 +209,7 @@ for (let day = progress.next; day <= to; ) {
     if (!b.ok) Object.assign(e, { step: b.step, error: b.error, tail: b.tail, status: st.status, attention: st.attention?.kind });
     else if (b.skipped) e.skipped = true;
     else {
-      Object.assign(e, { to: `${cur.version} (${cur.versionCode})`, bundle: st.patchVersion, downgrade: old ? cur.versionCode < old.versionCode : false });
+      Object.assign(e, { to: `${cur.version} (${cur.versionCode})`, bundle: st.patchVersion, rises: old ? cur.versionCode > old.versionCode : undefined });
       const cli = readdirSync(join(REPO_DIR, 'work/tools')).filter((n) => /morphe|revanced/.test(n));
       e.cli = cli.join(' ');
       if (device) e.phone = await phone(day, id, join(DIR, 'published', cur.tag, cur.apk), cur.apk.split('_' + cur.versionCode)[0]);

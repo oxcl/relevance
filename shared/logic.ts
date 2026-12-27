@@ -1,4 +1,4 @@
-import type { AppConfig, PatchDef, PatchIndex, Recipe, SelectedPatch, StepDef, ToolId } from './types';
+import type { AppConfig, AppState, Attention, PatchDef, PatchIndex, Recipe, SelectedPatch, StepDef, ToolId } from './types';
 
 /** Compare two version strings naturally. Returns >0 if a>b. */
 export function compareVersions(a: string, b: string): number {
@@ -26,6 +26,44 @@ export function compareVersions(a: string, b: string): number {
 }
 
 export const sortVersionsDesc = (v: string[]) => [...new Set(v)].sort((a, b) => compareVersions(b, a));
+
+/** Android takes any positive int; Play Store stops at 2100000000, so codes above that keep it from offering updates. */
+export const MAX_CODE = 2147483647;
+const ABOVE_PLAY = 2100000000;
+
+/**
+ * The version code a build is published with. Phones and F-Droid only take a build as an update when this number
+ * rises, so it has to rise when only the patches changed, and also when a patch set it to the maximum for good.
+ * `reinstall`: the last build used a number that can't be topped; the app has to be uninstalled once.
+ */
+export function nextVersionCode(patched: number, version: string, prev: { version: string; versionCode?: number } | null, now = Date.now()): { code: number; reinstall: boolean } {
+  let code = patched > ABOVE_PLAY ? ABOVE_PLAY + Math.floor((now - Date.UTC(2026, 0, 1)) / 60000) : patched;
+  if (!prev?.versionCode || compareVersions(version, prev.version) < 0) return { code, reinstall: false };
+  if (code <= prev.versionCode && prev.versionCode < MAX_CODE) code = prev.versionCode + 1;
+  return { code, reinstall: code < prev.versionCode };
+}
+
+/** Would an automatic update go back to an older app version? Android refuses to install that over the newer one. */
+export function wouldDowngrade(st: AppState, target: string | null | undefined, hash: string, pin?: string | null): boolean {
+  const cur = st.current && (st.current.sourceVersion ?? st.current.version);
+  const plain = /^v?\d+(\.\d+)+$/i;
+  return Boolean(!pin && cur && target && st.configHash === hash && plain.test(cur) && plain.test(target) && compareVersions(target, cur) < 0);
+}
+export const downgradeText = (name: string, target: string, st: AppState, tool: string) =>
+  `The newest ${name} that ${tool} supports and the source offers is now ${target}, older than the ${st.current!.version} you have. Android doesn't install an older version over a newer one, so your last build stays. Updates resume by themselves once a newer version fits. To move to ${target} now, press Rebuild and uninstall the app before installing it.`;
+
+/** What a build attempt depends on; a failed one is only worth repeating when this changes. */
+export const attemptKey = (target: string | null | undefined, available: string[] | null, patchVersion: string | undefined, hash: string) =>
+  [target ?? '', available && target ? available.includes(target) : '', patchVersion ?? '', hash].join('|');
+
+/** For people who use a store: why its app isn't getting an update. */
+export function heldBackText(kind: Attention['kind']): string {
+  if (kind === 'build-failed') return 'An update is available but its build is failing. This is the last good build.';
+  if (kind === 'signature-changed') return "An update was held back because it isn't signed by the app's usual developer key. This is the last good build.";
+  if (kind === 'selection-changed') return 'An update changed the patch selection, and the owner is reviewing it.';
+  if (kind === 'check-failed') return "The app's source can't be reached at the moment, so updates may be late.";
+  return "There is no newer version that the patches support and the app's source offers. This is the last good build.";
+}
 
 export interface TargetResult {
   /** newest version supported by all selected patches, or null when any version works */

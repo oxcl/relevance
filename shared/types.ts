@@ -213,7 +213,7 @@ export interface BuildEntry {
 }
 
 export interface Attention {
-  kind: 'build-failed' | 'selection-changed' | 'no-compatible-version' | 'signature-changed';
+  kind: 'build-failed' | 'selection-changed' | 'no-compatible-version' | 'signature-changed' | 'check-failed' | 'reinstall';
   message: string;
   at: string;
   version?: string;
@@ -239,6 +239,12 @@ export interface AppState {
   releases: ReleaseEntry[];
   history: BuildEntry[];
   attention?: Attention | null;
+  /** the last problem the owner was told about, so that they're told once */
+  notice?: string;
+  /** the last failed build: what it was built from (attemptKey) and how often it failed */
+  failed?: { key: string; kind: Attention['kind']; count: number };
+  /** since when looking for updates fails */
+  checkFailingSince?: string;
   latestAvailable?: string;
   targetVersion?: string;
   checkedAt?: string;
@@ -266,4 +272,4 @@ export interface StepDef {
   subtitle: string;
 }
 
-export const ENGINE_VERSION = '1.5.0';
+export const ENGINE_VERSION = '1.6.0';

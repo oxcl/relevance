@@ -12,7 +12,9 @@ export interface Companion {
   iconUrl: string;
 }
 
-const MICROG_PKG = 'app.revanced.android.gms';
+// Morphe's MicroG has had its own package name since version 8
+const MORPHE_MICROG = 'app.morphe.android.gms';
+const REVANCED_MICROG = 'app.revanced.android.gms';
 
 export function companionFor(app: Pick<AppConfig, 'tool' | 'patches' | 'packageName' | 'name'>): Companion | null {
   // Morphe calls it "MicroG support" since its 2.x patches
@@ -22,7 +24,7 @@ export function companionFor(app: Pick<AppConfig, 'tool' | 'patches' | 'packageN
     return {
       id: 'microg-re',
       name: 'MicroG-RE',
-      packageName: MICROG_PKG,
+      packageName: MORPHE_MICROG,
       source: { type: 'github', url: 'https://github.com/MorpheApp/MicroG-RE', assetPattern: '^microg-[\\w.]+\\.apk$' },
       summary: "Morphe's MicroG build, so patched Google apps can sign in.",
       iconUrl: 'https://raw.githubusercontent.com/MorpheApp/MicroG-RE/main/play-services-core/src/main/res/mipmap-xxxhdpi/ic_app.png',
@@ -32,7 +34,7 @@ export function companionFor(app: Pick<AppConfig, 'tool' | 'patches' | 'packageN
     return {
       id: 'revanced-gmscore',
       name: 'ReVanced GmsCore',
-      packageName: MICROG_PKG,
+      packageName: REVANCED_MICROG,
       source: { type: 'github', url: 'https://github.com/ReVanced/GmsCore', assetPattern: '^app\\.revanced\\.android\\.gms-[\\w.]+-signed\\.apk$' },
       summary: "ReVanced's MicroG build, so patched Google apps can sign in.",
       iconUrl: 'https://raw.githubusercontent.com/ReVanced/GmsCore/main/play-services-core/src/main/res/mipmap-xxxhdpi/ic_app.png',
@@ -45,7 +47,7 @@ export function companionFor(app: Pick<AppConfig, 'tool' | 'patches' | 'packageN
 export function missingCompanion(cfg: RelevanceConfig | null | undefined, app: Parameters<typeof companionFor>[0]): Companion | null {
   const c = companionFor(app);
   if (!c || !cfg) return c;
-  return cfg.apps.some((a) => (a.customize?.packageName || a.packageName) === c.packageName) ? null : c;
+  return cfg.apps.some((a) => (a.customize?.packageName || a.packageName) === c.packageName || a.source.url === c.source.url) ? null : c;
 }
 
 export function companionApp(c: Companion, takenIds: string[]): AppConfig {
@@ -72,7 +74,6 @@ export function companionApp(c: Companion, takenIds: string[]): AppConfig {
 
 /** Icon for companion apps added before they carried one (their APK icons are vector drawables F-Droid can't show). */
 export function companionIcon(app: Pick<AppConfig, 'source' | 'packageName'>): string | undefined {
-  if (app.packageName !== MICROG_PKG) return undefined;
   if (/MorpheApp\/MicroG-RE/i.test(app.source.url)) return 'https://raw.githubusercontent.com/MorpheApp/MicroG-RE/main/play-services-core/src/main/res/mipmap-xxxhdpi/ic_app.png';
   if (/ReVanced\/GmsCore/i.test(app.source.url)) return 'https://raw.githubusercontent.com/ReVanced/GmsCore/main/play-services-core/src/main/res/mipmap-xxxhdpi/ic_app.png';
   return undefined;

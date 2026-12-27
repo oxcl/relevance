@@ -69,6 +69,46 @@ function indexThen(id) {
   return fileResponse(join(dir, hit.n));
 }
 
+/** APKPure's version list without the files uploaded later. */
+async function apkpureThen(url, pkg) {
+  const f = await cached(`apkpure/${pkg}.bin`, (p) => toFile(url, p, { 'x-cv': '3172501', 'x-sv': '36', 'x-abis': 'arm64-v8a,armeabi-v7a,armeabi,x86,x86_64', 'x-gp': '1' }));
+  const varint = (b, i) => {
+    let r = 0;
+    for (let s = 0; ; s += 7) {
+      const x = b[i++];
+      r += (x & 127) * 2 ** s;
+      if (x < 128) return [r, i];
+    }
+  };
+  const fields = (b, want) => {
+    const out = [];
+    for (let i = 0; i < b.length; ) {
+      let tag, n;
+      [tag, i] = varint(b, i);
+      if ((tag & 7) === 0) [, i] = varint(b, i);
+      else {
+        if ((tag & 7) === 2) [n, i] = varint(b, i);
+        else n = (tag & 7) === 1 ? 8 : 4;
+        if (tag >> 3 === want) out.push(b.subarray(i, i + n));
+        i += n;
+      }
+    }
+    return out;
+  };
+  const wrap = (field, b) => {
+    const head = [field * 8 + 2];
+    let n = b.length;
+    for (; n > 127; n = Math.floor(n / 128)) head.push((n & 127) | 128);
+    return Buffer.concat([Buffer.from([...head, n]), b]);
+  };
+  const old = fields(fields(fields(readFileSync(f), 1)[0], 7)[0], 2).filter((entry) => {
+    const app = fields(entry, 3).flatMap((x) => fields(x, 2))[0];
+    const date = app && fields(app, 36)[0];
+    return date && RealDate.parse(Buffer.from(date).toString()) <= now();
+  });
+  return new Response(wrap(1, wrap(7, Buffer.concat(old.map((e) => wrap(2, e))))));
+}
+
 function ownRepo(path, method, body, query) {
   const g = load();
   let m;
@@ -92,6 +132,12 @@ function ownRepo(path, method, body, query) {
     g.releases.unshift(r);
     save(g);
     return json(r, 201);
+  }
+  if ((m = path.match(/^\/releases\/(\d+)$/)) && method === 'PATCH') {
+    const r = g.releases.find((x) => x.id === Number(m[1]));
+    Object.assign(r, JSON.parse(body));
+    save(g);
+    return json(r);
   }
   if ((m = path.match(/^\/releases\/assets\/(\d+)$/)) && method === 'DELETE') {
     for (const r of g.releases) r.assets = r.assets.filter((a) => a.id !== Number(m[1]));
@@ -149,6 +195,11 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (url === 'https://api.revanced.app/v5/patches.rvp' || (u.host === 'github.com' && u.pathname.includes('/releases/download/')))
     return fileResponse(await cached(`files/${sha(url).slice(0, 10)}-${u.pathname.split('/').pop()}`, (f) => toFile(url, f)));
+  if (u.host === 'api.pureapk.com') return apkpureThen(url, u.searchParams.get('package_name'));
+  if (u.host === 'download.pureapk.com') {
+    if (init.headers?.Range) return realFetch(url, init);
+    return fileResponse(await cached(`files/${sha(u.pathname).slice(0, 10)}-${u.pathname.split('/')[2]}`, (f) => toFile(url, f)));
+  }
   throw new Error(`replay: unexpected request ${method} ${url}`);
 };
 void rmSync;

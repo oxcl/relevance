@@ -190,7 +190,7 @@
     <div class="att" transition:slide>
       <Icon name="warning" fill size={26} />
       <div class="grow">
-        <b>{st.attention.kind === 'build-failed' ? 'The last update failed to build' : st.attention.kind === 'selection-changed' ? 'Your patch selection needs a review' : st.attention.kind === 'signature-changed' ? "The original app isn't signed by its usual developer key" : 'No compatible version'}</b>
+        <b>{st.attention.kind === 'build-failed' ? 'The last update failed to build' : st.attention.kind === 'selection-changed' ? 'Your patch selection needs a review' : st.attention.kind === 'signature-changed' ? "The original app isn't signed by its usual developer key" : st.attention.kind === 'check-failed' ? "Can't look for updates" : 'No newer version fits'}</b>
         <div>{st.attention.message}</div>
         {#if st.attention.details?.length && st.attention.details.join(' ') !== st.attention.message}<div class="mono small det">{st.attention.details.join(' · ')}</div>{/if}
       </div>

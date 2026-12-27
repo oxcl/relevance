@@ -3,7 +3,7 @@ import { companionIcon } from '../shared/companions';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppConfig } from '../shared/types';
-import { formatBytes } from '../shared/logic';
+import { formatBytes, heldBackText } from '../shared/logic';
 import { finalPackage, pagesUrlFor, storePath } from '../shared/store';
 import { download, env, info, loadConfig, loadState, log, ok, REPO, run, warn } from './util';
 
@@ -69,13 +69,7 @@ export async function buildSite() {
     }
     const warnText =
       cfg.settings.notifications?.fdroid && st.attention
-        ? `<p><b>⚠ ${esc(
-            st.attention.kind === 'build-failed'
-              ? 'An update is available but the build is failing — check it out in Relevance.'
-              : st.attention.kind === 'signature-changed'
-                ? "An update was held back: the downloaded app isn't signed by its usual developer key."
-                : 'An update changed what you picked — review it in Relevance.',
-          )}</b></p>`
+        ? `<p><b>⚠ ${esc(heldBackText(st.attention.kind))}</b></p>`
         : '';
     const desc = warnText + htmlToFdroid(app.listing?.description || `<p>${esc(app.listing?.summary || app.name)}</p>`);
     const patches = st.current?.patches?.length ? `<p><b>Patches applied</b></p><ul>${st.current.patches.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '';

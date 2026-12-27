@@ -46,8 +46,8 @@ export async function resolveBundle(src: { tool: PatchToolId; url: string; id?: 
 }
 
 const bundleCache = new Map<string, string>();
-export async function fetchBundle(src: { tool: PatchToolId; url: string; id?: string }): Promise<{ file: string; version: string }> {
-  const b = await resolveBundle(src);
+export async function fetchBundle(src: { tool: PatchToolId; url: string; id?: string }, known?: { url: string; version: string }): Promise<{ file: string; version: string }> {
+  const b = known || (await resolveBundle(src));
   const cached = bundleCache.get(b.url);
   if (cached) return { file: cached, version: b.version };
   const ext = src.tool === 'morphe' ? '.mpp' : '.rvp';
@@ -235,15 +235,37 @@ async function indexLsposed(): Promise<PatchDef[]> {
   return out;
 }
 
-/** Load the normalized index for a patch source: builtin ones from Relevance's index branch, custom ones from the user repo. */
-export async function loadIndex(src: PatchSource): Promise<PatchIndex | null> {
+const indexCache = new Map<string, Promise<PatchIndex>>();
+/**
+ * Load the normalized index for a patch source: builtin ones from Relevance's index branch, custom ones from the user repo.
+ * Without it the supported app versions are unknown, so a missing index is made from the patches themselves, or fails.
+ */
+export function loadIndex(src: PatchSource): Promise<PatchIndex> {
+  const key = `${src.id} ${src.url}`;
+  let p = indexCache.get(key);
+  if (!p) {
+    p = readIndex(src);
+    p.catch(() => indexCache.delete(key));
+    indexCache.set(key, p);
+  }
+  return p;
+}
+async function readIndex(src: PatchSource): Promise<PatchIndex> {
   const local = `.relevance/index/${src.id}.json`;
   if (!src.builtin && existsSync(local)) return JSON.parse(readFileSync(local, 'utf8'));
-  try {
-    const r = await fetch(`${INDEX_BASE}/${src.id}.json`);
-    if (r.ok) return (await r.json()) as PatchIndex;
-  } catch {}
-  return null;
+  // the index branch is replaced every few hours, and is briefly missing while that happens
+  for (let i = 0; src.builtin && i < 3; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 4000 * i));
+    try {
+      const r = await fetch(`${INDEX_BASE}/${src.id}.json`);
+      if (r.ok) return (await r.json()) as PatchIndex;
+      log(`! The ${src.name} patch list responded ${r.status}`);
+    } catch (e: any) {
+      log(`! The ${src.name} patch list can't be reached: ${e.message}`);
+    }
+  }
+  info(`Reading the patch list from the ${src.name} patches`);
+  return indexSource(src);
 }
 
 export async function moduleApk(repoOrUrl: string, dest: string): Promise<string> {

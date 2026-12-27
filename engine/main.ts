@@ -1,7 +1,7 @@
 // Relevance build engine — runs inside the user's own GitHub Actions.
 // Usage: node .relevance/engine.mjs <command> [--app id] [--force] [--trigger manual|schedule|config]
 import { ENGINE_VERSION } from '../shared/types';
-import { customize, fail, fetchApk, finishSkipped, patch, plan, publish, recordError, sign } from './build';
+import { customize, fail, fetchApk, finishSkipped, patch, plan, publish, recordError, sign, tellReinstall } from './build';
 import { checkUpdates, indexBuiltin, indexCustomSources } from './check';
 import { buildSite } from './site';
 import { flush, loadConfig, log, setRelay, setStep, stepStatus, warn } from './util';
@@ -42,10 +42,12 @@ async function main() {
       case 'sign':
         await sign(app);
         break;
-      case 'publish':
-        await publish(app);
+      case 'publish': {
+        const { reinstall } = await publish(app);
         await resolveIssues(loadConfig().apps.find((a) => a.id === app)!);
+        if (reinstall) await tellReinstall(app);
         break;
+      }
       case 'skipped':
         await finishSkipped(app);
         break;

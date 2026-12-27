@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import type { AppConfig, AppState, PatchIndex, PatchSource, RelevanceConfig, ReleaseEntry } from '../shared/types';
-import { configHash, findPatch, needsRebuild, pickTarget, sortVersionsDesc } from '../shared/logic';
+import { attemptKey, configHash, downgradeText, findPatch, needsRebuild, nextVersionCode, pickTarget, sortVersionsDesc, wouldDowngrade } from '../shared/logic';
 import { getDownload, resolveSource } from '../shared/sources';
 import {
   BUILTIN_SOURCES,
@@ -36,7 +36,7 @@ import {
 } from './util';
 import { notify } from './notify';
 import { editManifest } from './axml';
-import { apkeepDownload, apkeepVersions } from './apkeep';
+import { apkpureDownload, apkpureVersions } from './apkpure';
 import { apkpurePage } from '../shared/sources';
 
 export function srcCtx() {
@@ -47,10 +47,10 @@ export function srcCtx() {
   return { fetch: (i: any, o?: any) => fetch(i, o), githubToken: env.GITHUB_TOKEN, resolver };
 }
 
-/** Versions the app's source can deliver. APKPure goes through apkeep (its website challenges CI runners). */
+/** Versions the app's source can deliver. APKPure goes through the API of its app (its website challenges CI runners). */
 export async function sourceVersions(app: AppConfig): Promise<{ versions: string[] | null; latest?: string }> {
   if (app.source.type === 'apkpure') {
-    const versions = await apkeepVersions(apkpurePage(app.source.url).pkg);
+    const versions = await apkpureVersions(apkpurePage(app.source.url).pkg);
     return { versions, latest: versions[0] };
   }
   const si = await resolveSource(app.source, srcCtx());
@@ -61,13 +61,13 @@ export async function sourceVersions(app: AppConfig): Promise<{ versions: string
 export async function sourceDownload(app: AppConfig, version: string | null): Promise<{ url: string; fileName: string; version?: string }> {
   if (app.source.type === 'apkpure') {
     const pkg = apkpurePage(app.source.url).pkg;
-    const versions = await apkeepVersions(pkg);
+    const versions = await apkpureVersions(pkg);
     const want = version || versions[0];
     if (!versions.includes(want))
       throw Object.assign(new Error(`APKPure doesn't offer ${pkg} ${want}, which your patches need (newest there: ${versions[0]})`), {
         attention: 'no-compatible-version',
       });
-    return { url: `apkeep:${pkg}@${want}`, fileName: `${pkg}.apk`, version: want };
+    return { url: `apkpure:${pkg}@${want}`, fileName: `${pkg}.apk`, version: want };
   }
   const dl = await getDownload(app.source, version, srcCtx());
   if (version && dl.version !== version && app.source.type === 'fdroid')
@@ -142,6 +142,8 @@ export interface Plan {
   download?: { url: string; fileName: string; version?: string };
   configHash: string;
   patchVersion?: string;
+  /** the bundle the version was chosen for: a newer one may support other versions */
+  bundleUrl?: string;
   /** original signing certificates published by the patch maintainers for this app */
   expectedSignatures?: string[];
   expectedFrom?: string;
@@ -198,8 +200,7 @@ export async function plan(appId: string, opts: { force: boolean; trigger: Plan[
   const ps = patchSourceFor(cfg, app);
   if (ps && app.tool !== 'lspatch') {
     index = await loadIndex(ps);
-    if (index) ok(`Loaded ${ps.name} patch index ${index.version} (${index.patches.length} patches)`);
-    else warn(`No patch index for ${ps.name}; version selection falls back to the latest`);
+    ok(`Loaded ${ps.name} patch index ${index.version} (${index.patches.length} patches)`);
   }
 
   let available: string[] | null = null;
@@ -225,8 +226,13 @@ export async function plan(appId: string, opts: { force: boolean; trigger: Plan[
   const t = app.tool === 'revanced' || app.tool === 'morphe' ? pickTarget(index, app.packageName, app.patches, available, app.pin) : pickTarget(null, app.packageName, [], available, app.pin);
   if (t.conflict) throw Object.assign(new Error(t.reason), { attention: 'no-compatible-version' });
   log(`Target version: ${t.target ?? 'latest'} — ${t.reason}`);
+  const attempt = (target: string | null | undefined) => writeJson(`${WORK}/attempt.json`, { key: attemptKey(target, available, index?.version, hash), version: target });
+  attempt(t.target);
+  if (opts.trigger === 'schedule' && !opts.force && wouldDowngrade(state, t.target, hash, app.pin))
+    throw Object.assign(new Error(downgradeText(app.name, t.target!, state, index?.name || 'The source')), { attention: 'no-compatible-version' });
 
   const dl = await sourceDownload(app, t.target);
+  attempt(t.target || dl.version);
   const version = dl.version || t.target;
   const same =
     state.current &&
@@ -241,6 +247,7 @@ export async function plan(appId: string, opts: { force: boolean; trigger: Plan[
     download: { url: dl.url, fileName: dl.fileName, version: dl.version },
     configHash: hash,
     patchVersion: index?.version,
+    bundleUrl: index?.bundleUrl,
     expectedSignatures: expectedSignatures(index, app.packageName),
     expectedFrom: index ? `${index.name} ${index.version}` : undefined,
     skip: Boolean(same && !opts.force),
@@ -308,9 +315,9 @@ export async function fetchApk(appId: string) {
   const app = getApp(cfg, appId);
   if (!p.download) throw new Error('Nothing to download');
   const raw = `${WORK}/download.bin`;
-  if (p.download.url.startsWith('apkeep:')) {
-    const [pkg, ver] = p.download.url.slice(7).split('@');
-    renameSync(await apkeepDownload(pkg, ver), raw);
+  if (p.download.url.startsWith('apkpure:')) {
+    const [pkg, ver] = p.download.url.slice(8).split('@');
+    renameSync(await apkpureDownload(pkg, ver), raw);
   } else {
     info(`Fetching ${app.name} ${p.version ?? ''} from ${new URL(p.download.url).host}`);
     const headers: Record<string, string> = {};
@@ -575,7 +582,7 @@ export async function patch(appId: string) {
     const ps = patchSourceFor(cfg, app);
     if (!ps) throw new Error(`No ${app.tool} patch source configured`);
     const cli = await fetchCli(app.tool);
-    const main = await fetchBundle(ps);
+    const main = await fetchBundle(ps, p.bundleUrl && p.patchVersion ? { url: p.bundleUrl, version: p.patchVersion } : undefined);
     const bundles: { file: string; patches: Selected[] }[] = [{ file: main.file, patches: [] }];
     for (const c of custom) {
       const { file } = await fetchBundle({ tool: app.tool, url: c.url, id: c.id });
@@ -667,6 +674,35 @@ function dropConfigs(resDir: string, dirs: string[]) {
   warn(`Dropped ${dirs.length} resource folder${dirs.length === 1 ? '' : 's'} for configurations no device can have (${dirs.slice(0, 4).join(', ')}${dirs.length > 4 ? ', …' : ''})`);
 }
 
+/** Change the manifest inside current.apk without decompiling anything. */
+async function editCompiled(change: Parameters<typeof editManifest>[1]) {
+  const apk = resolve(`${WORK}/current.apk`);
+  const tmp = `${WORK}/manifest-edit`;
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  await run('python3', ['-I', '-c', 'import sys,zipfile;open(sys.argv[2],"wb").write(zipfile.ZipFile(sys.argv[1]).read("AndroidManifest.xml"))', apk, `${tmp}/AndroidManifest.xml`], { quiet: true });
+  const r = editManifest(readFileSync(`${tmp}/AndroidManifest.xml`), change);
+  writeFileSync(`${tmp}/AndroidManifest.xml`, r.bytes);
+  await run('zip', ['-q', apk, 'AndroidManifest.xml'], { cwd: tmp, quiet: true });
+  for (const ch of r.changes) ok(ch.charAt(0).toUpperCase() + ch.slice(1));
+  return apkInfo(apk);
+}
+
+/** The last build people may have installed, if this one would replace it on their phones. */
+function lastBuild(appId: string, packageName: string) {
+  const cur = loadState(appId).current;
+  return cur?.apk.startsWith(`${packageName}_`) ? cur : null;
+}
+
+/** Give the build a version code that makes phones and F-Droid take it as an update. */
+async function raiseVersionCode(appId: string) {
+  const meta = await apkInfo(`${WORK}/current.apk`);
+  const { code } = nextVersionCode(meta.versionCode, meta.versionName, lastBuild(appId, meta.packageName));
+  if (code === meta.versionCode) return;
+  const after = await editCompiled({ versionCode: code });
+  if (after.versionCode !== code) throw new Error(`Manifest edit failed: version code is ${after.versionCode}, not ${code}`);
+}
+
 export async function customize(appId: string) {
   const cfg = loadConfig();
   const app = getApp(cfg, appId);
@@ -681,16 +717,7 @@ export async function customize(appId: string) {
   if (!c.icon) {
     // name and package only: edit the compiled manifest directly, nothing gets decompiled
     info('Editing the compiled manifest (no decompile needed)');
-    const apk = resolve(`${WORK}/current.apk`);
-    const tmp = `${WORK}/manifest-edit`;
-    rmSync(tmp, { recursive: true, force: true });
-    mkdirSync(tmp, { recursive: true });
-    await run('python3', ['-I', '-c', 'import sys,zipfile;open(sys.argv[2],"wb").write(zipfile.ZipFile(sys.argv[1]).read("AndroidManifest.xml"))', apk, `${tmp}/AndroidManifest.xml`], { quiet: true });
-    const r = editManifest(readFileSync(`${tmp}/AndroidManifest.xml`), { packageName: c.packageName, label: c.name });
-    writeFileSync(`${tmp}/AndroidManifest.xml`, r.bytes);
-    await run('zip', ['-q', apk, 'AndroidManifest.xml'], { cwd: tmp, quiet: true });
-    for (const ch of r.changes) ok(ch.charAt(0).toUpperCase() + ch.slice(1));
-    const after = await apkInfo(apk);
+    const after = await editCompiled({ packageName: c.packageName, label: c.name });
     if (c.packageName && after.packageName !== c.packageName) throw new Error(`Manifest edit failed: package is ${after.packageName}`);
     return ok('Customized APK ready');
   }
@@ -767,6 +794,7 @@ export async function sign(appId: string) {
   const ks = `${WORK}/keystore.p12`;
   if (!env.RELEVANCE_KEYSTORE) throw new Error('Signing key secret RELEVANCE_KEYSTORE is missing — open Relevance settings to set it up');
   writeFileSync(ks, Buffer.from(env.RELEVANCE_KEYSTORE, 'base64'));
+  await raiseVersionCode(appId);
   const aligned = `${WORK}/aligned.apk`;
   const signed = `${WORK}/signed.apk`;
   info('Aligning');
@@ -790,7 +818,6 @@ export async function sign(appId: string) {
   ok(`Signed${fp ? ` — certificate ${fp.slice(0, 16)}…` : ''}`);
   copyFileSync(signed, `${WORK}/current.apk`);
   rmSync(ks);
-  void appId;
 }
 
 // ------------------------------------------------------------------ publish
@@ -823,23 +850,28 @@ export async function publish(appId: string) {
   const tag = `${app.id}-${meta.versionName.replace(/[^\w.-]/g, '_')}-${p.configHash.slice(0, 6)}`;
   const apkName = `${meta.packageName}_${meta.versionCode}_${p.configHash.slice(0, 6)}.apk`;
   info(`Publishing ${apkName} as release ${tag}`);
+  const before = lastBuild(appId, meta.packageName);
+  const reinstall = Boolean(before?.versionCode && meta.versionCode < before.versionCode);
+  const patchList = app.tool === 'none' ? [] : app.patches.map((x) => `- ${x.name}`);
+  const body = [
+    `Built by Relevance from ${app.source.type} — ${app.tool === 'none' ? 'unmodified' : `patched with ${app.tool}`}.`,
+    '',
+    ...(reinstall ? ['**Uninstall the app before you install this build.** Its version number is lower than the last one, so Android refuses it as an update.', ''] : []),
+    ...(patchList.length ? ['**Patches**', ...patchList, ''] : []),
+    `SHA-256: \`${sha256}\``,
+  ].join('\n');
   let rel: any;
   try {
     rel = await ghApi(`/repos/${REPO}/releases/tags/${encodeURIComponent(tag)}`);
     for (const a of rel.assets) await ghApi(`/repos/${REPO}/releases/assets/${a.id}`, { method: 'DELETE' });
+    await ghApi(`/repos/${REPO}/releases/${rel.id}`, { method: 'PATCH', body: JSON.stringify({ body }) });
   } catch {
-    const patchList = app.tool === 'none' ? [] : app.patches.map((x) => `- ${x.name}`);
     rel = await ghApi(`/repos/${REPO}/releases`, {
       method: 'POST',
       body: JSON.stringify({
         tag_name: tag,
         name: `${app.customize?.name || app.name} ${meta.versionName}`,
-        body: [
-          `Built by Relevance from ${app.source.type} — ${app.tool === 'none' ? 'unmodified' : `patched with ${app.tool}`}.`,
-          '',
-          ...(patchList.length ? ['**Patches**', ...patchList, ''] : []),
-          `SHA-256: \`${sha256}\``,
-        ].join('\n'),
+        body,
         make_latest: 'false',
       }),
     });
@@ -869,6 +901,8 @@ export async function publish(appId: string) {
       s.configHash = p.configHash;
       s.patchVersion = p.patchVersion;
       s.attention = null;
+      delete s.notice;
+      delete s.failed;
       s.releases = [entry, ...(s.releases || []).filter((r) => r.tag !== tag)];
       const h = s.history.find((x) => x.runId === RUN_ID);
       if (h) Object.assign(h, { status: 'success', version: meta.versionName, durationMs: Date.now() - started });
@@ -876,6 +910,17 @@ export async function publish(appId: string) {
     `relevance: published ${app.name} ${meta.versionName}`,
   );
   ok(`${app.customize?.name || app.name} ${meta.versionName} is live`);
+  return { reinstall };
+}
+
+/** Tell the owner that phones won't take this build as an update. */
+export async function tellReinstall(appId: string) {
+  const cfg = loadConfig();
+  const app = getApp(cfg, appId);
+  const st = loadState(appId);
+  const name = app.customize?.name || app.name;
+  const message = `${name} ${st.current?.version} is published, but phones that have the last build can't update to it: that one had a higher version number. Uninstall ${name} once and install it again. Later updates install normally.`;
+  await notify(cfg, app, { ...st, attention: { kind: 'reinstall', message, at: new Date().toISOString() } });
 }
 
 export async function finishSkipped(appId: string) {
@@ -912,11 +957,16 @@ export async function fail(appId: string, opts: { cancelled: boolean; error?: st
     return;
   }
   const kind = (err.attention as any) || 'build-failed';
-  const version = p?.version || undefined;
+  const attempt = readJson<{ key?: string; version?: string }>(`${WORK}/attempt.json`, {});
+  const version = p?.version || attempt.version || undefined;
+  const notice = `${kind}:${version || ''}`;
+  const known = loadState(appId).notice === notice;
   const st = await updateState(
     appId,
     (s) => {
       s.status = kind === 'build-failed' ? 'failed' : 'needs-review';
+      s.notice = notice;
+      if (attempt.key) s.failed = { key: attempt.key, kind, count: (s.failed?.key === attempt.key ? s.failed.count : 0) + 1 };
       s.attention = {
         kind,
         message:
@@ -933,7 +983,7 @@ export async function fail(appId: string, opts: { cancelled: boolean; error?: st
     },
     `relevance: ${app?.name || appId} needs attention`,
   );
-  if (app) await notify(cfg, app, st);
+  if (app && !known) await notify(cfg, app, st);
 }
 
 export function recordError(step: string, e: unknown) {

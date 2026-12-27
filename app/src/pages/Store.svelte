@@ -6,7 +6,7 @@
   import { router } from '$lib/router.svelte';
   import { loadStore, storeIcon, storeImage, safeHtml, isOwn, type StoreData } from '$lib/publicStore';
   import { BUILTIN_SOURCES, displayName } from '$lib/store.svelte';
-  import { encodeRecipe, formatBytes, recipeFromApp } from '$shared/logic';
+  import { encodeRecipe, formatBytes, heldBackText, recipeFromApp } from '$shared/logic';
   import { fdroidUrlFor, finalPackage, releaseUrl, storePath, webUrl } from '$shared/store';
   import { copy, ripple } from '$lib/ui.svelte';
 
@@ -30,11 +30,7 @@
   const shots = $derived(entry?.app.listing?.screenshots || []);
   const warning = $derived(
     entry?.st.attention && store?.config.settings.notifications?.fdroid
-      ? entry.st.attention.kind === 'build-failed'
-        ? 'An update is available but its build is failing. This is the last good build.'
-        : entry.st.attention.kind === 'signature-changed'
-          ? "An update was held back because it isn't signed by the app's usual developer key. This is the last good build."
-          : 'An update changed the patch selection, and the owner is reviewing it.'
+      ? heldBackText(entry.st.attention.kind)
       : '',
   );
   const recipe = $derived.by(() => {

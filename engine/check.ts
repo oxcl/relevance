@@ -1,9 +1,9 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
-import type { PatchSource } from '../shared/types';
-import { configHash, findPatch, pickTarget } from '../shared/logic';
+import type { AppConfig, Attention, PatchSource, RelevanceConfig } from '../shared/types';
+import { attemptKey, configHash, downgradeText, findPatch, pickTarget, wouldDowngrade } from '../shared/logic';
 import { resolveSource, sourceAutoUpdates, getDownload } from '../shared/sources';
 import { patchSourceFor, sourceDownload, sourceVersions } from './build';
-import { notify } from './notify';
+import { notify, resolveIssues } from './notify';
 import { BUILTIN_SOURCES, indexSource, loadIndex } from './patches';
 import { env, ghApi, info, loadConfig, loadState, log, ok, putFile, REPO, shortErr, updateState, warn } from './util';
 
@@ -37,6 +37,26 @@ export async function indexBuiltin(outDir: string) {
   }
 }
 
+const GIVE_UP_AFTER = 3; // failed builds of the same thing; the first repeats catch passing network trouble
+const TELL_AFTER = 3 * 864e5; // how long looking for updates may fail before the owner hears about it
+
+/** Keep the last build and tell the owner why, once per problem. */
+async function hold(cfg: RelevanceConfig, app: AppConfig, kind: Attention['kind'], what: string, message: string, details?: string[]) {
+  warn(`${app.name}: ${message}`);
+  const notice = `${kind}:${what}`;
+  if (loadState(app.id).notice === notice) return;
+  const st = await updateState(
+    app.id,
+    (s) => {
+      s.status = 'needs-review';
+      s.notice = notice;
+      s.attention = { kind, message, at: new Date().toISOString(), details };
+    },
+    `relevance: ${app.name} needs attention`,
+  );
+  await notify(cfg, app, st);
+}
+
 export async function checkUpdates(only?: string) {
   await indexCustomSources();
   const cfg = loadConfig();
@@ -54,19 +74,7 @@ export async function checkUpdates(only?: string) {
         const missing = app.patches.filter((p) => !findPatch(index, p.name, app.packageName)).map((p) => p.name);
         if (missing.length) {
           const msg = `Patches you picked are no longer offered by ${index.name} ${index.version}: ${missing.join(', ')}`;
-          if (st.attention?.message !== msg) {
-            const s2 = await updateState(
-              app.id,
-              (s) => {
-                s.status = 'needs-review';
-                s.attention = { kind: 'selection-changed', message: msg, at: new Date().toISOString(), details: missing };
-                s.checkedAt = new Date().toISOString();
-              },
-              `relevance: ${app.name} needs a review`,
-            );
-            await notify(cfg, app, s2);
-          }
-          warn(msg);
+          await hold(cfg, app, 'selection-changed', missing.join(', '), msg, missing);
           continue;
         }
       }
@@ -92,24 +100,45 @@ export async function checkUpdates(only?: string) {
           s.checkedAt = new Date().toISOString();
           s.latestAvailable = latest;
           s.targetVersion = target || undefined;
+          delete s.checkFailingSince;
+          // a problem that went away by itself
+          if (s.attention && ((!changed && !t.conflict) || s.attention.kind === 'check-failed')) {
+            s.attention = null;
+            s.status = s.current ? 'ok' : 'never';
+            delete s.notice;
+          }
         },
         `relevance: checked ${app.name}`,
       );
+      if (st.attention && !changed && !t.conflict) await resolveIssues(app, 'the app is up to date again');
       if (t.conflict) {
-        warn(`${app.name}: ${t.reason}`);
+        await hold(cfg, app, 'no-compatible-version', 'conflict', `${t.reason}, so there is nothing to update to.`);
         continue;
       }
-      if (changed && st.status !== 'failed') {
-        log(`→ ${app.name}: build ${target ?? 'latest'} (current ${st.current?.version ?? 'none'})`);
-        toBuild.push(app.id);
-      } else if (changed && st.status === 'failed' && st.attention?.version !== target) {
-        log(`→ ${app.name}: new version ${target} after a failed build — retrying`);
+      if (changed && wouldDowngrade(st, target, hash, app.pin)) {
+        await hold(cfg, app, 'no-compatible-version', target!, downgradeText(app.name, target!, st, index?.name || 'The source'));
+        continue;
+      }
+      if (changed && target && available && !available.includes(target) && ['apkpure', 'fdroid'].includes(app.source.type)) {
+        await hold(cfg, app, 'no-compatible-version', target, `${index?.name || 'Your setup'} needs ${app.name} ${target}, which the source doesn't offer. The build starts by itself once it does.`);
+        continue;
+      }
+      const f = st.failed;
+      const repeat = f?.key === attemptKey(target, available, index?.version, hash);
+      if (changed && repeat && (f!.kind !== 'build-failed' || f!.count >= GIVE_UP_AFTER)) {
+        warn(`${app.name}: building ${target ?? 'the latest version'} failed before and nothing changed since`);
+      } else if (changed) {
+        log(`→ ${app.name}: build ${target ?? 'latest'} (current ${st.current?.version ?? 'none'})${repeat ? ', trying again after a failed build' : ''}`);
         toBuild.push(app.id);
       } else {
         ok(`${app.name} is up to date (${st.current?.version ?? '—'})`);
       }
     } catch (e) {
       warn(`${app.name}: ${shortErr(e)}`);
+      const since = st.checkFailingSince || new Date().toISOString();
+      if (!st.checkFailingSince) await updateState(app.id, (s) => void (s.checkFailingSince = since), `relevance: could not check ${app.name}`);
+      else if (Date.now() - Date.parse(since) >= TELL_AFTER)
+        await hold(cfg, app, 'check-failed', since, `Looking for updates has failed since ${since.slice(0, 10)}: ${shortErr(e)}`);
     }
   }
   for (const id of toBuild) {
