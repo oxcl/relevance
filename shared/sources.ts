@@ -2,6 +2,7 @@
 // running in the user's GitHub Actions (actual downloads).
 import type { AppSource, SourceMeta, SourceType } from './types';
 import { sortVersionsDesc } from './logic';
+import { apkpureVariants, regularVersions } from './apkpure';
 
 export interface SourceInfo extends SourceMeta {
   packageName?: string;
@@ -178,7 +179,26 @@ export async function resolveSource(src: AppSource, ctx: Ctx): Promise<SourceInf
     case 'apkpure': {
       const { pkg, page } = apkpurePage(src.url);
       const res = await ctx.fetch(page, { headers: ua(ctx), redirect: 'follow' });
-      if (!res.ok && !(res.status === 403 && ctx.resolver)) throw new Error(`APKPure responded ${res.status}`);
+      if (!res.ok) {
+        // the website turned us away (it does for servers now and then): its app's API knows the same
+        const list = await apkpureVariants(pkg, (u, i) => ctx.fetch(u, i)).catch(() => null);
+        if (list) {
+          const versions = regularVersions([...new Set(list.map((v) => v.version))]);
+          const v = list.find((x) => x.version === versions[0]) || list[0];
+          return {
+            packageName: pkg,
+            name: v.name || pkg,
+            summary: v.description ? summarize(v.description) : undefined,
+            description: v.description || undefined,
+            iconUrl: v.icon ? v.icon.replace(/([?&])w=\d+/, '$1w=512') : undefined,
+            website: page,
+            latest: versions[0],
+            versions,
+            autoUpdates: true,
+          };
+        }
+        if (!(res.status === 403 && ctx.resolver)) throw new Error(`APKPure responded ${res.status}`);
+      }
       const html = res.ok ? await res.text() : '';
       let ld: any = null;
       for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
