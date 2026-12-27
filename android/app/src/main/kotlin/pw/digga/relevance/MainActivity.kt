@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        asked = false // Android closed the question unanswered to show this page, so it can be opened again
         handle(intent)
     }
 

@@ -105,7 +105,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
                 if (ui.value.repo != repo) return@launch
                 prefs.snapshot = s
                 ui.update { it.copy(snapshot = s, items = app.items(s)) }
-                runCatching { hub.own() }.getOrNull()?.takeIf { !it.draft && newer(it.tag_name) }?.let { r -> ui.update { it.copy(own = r.tag_name) } }
+                runCatching { hub.newerSelf() }.getOrNull()?.let { tag -> ui.update { it.copy(own = tag) } }
             } catch (e: Problem) {
                 ui.update { it.copy(error = e.message) }
             } finally {
@@ -113,11 +113,6 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
             }
             watch()
         }
-    }
-
-    private fun newer(tag: String): Boolean {
-        val n = Regex("^android-v(\\d+)\\.(\\d+)\\.(\\d+)$").find(tag)?.groupValues?.drop(1)?.map { it.toInt() } ?: return false
-        return n[0] * 10000 + n[1] * 100 + n[2] > BuildConfig.VERSION_CODE
     }
 
     /** Follows running builds while the app is on the screen. Needs a sign-in, because GitHub limits anonymous requests. */

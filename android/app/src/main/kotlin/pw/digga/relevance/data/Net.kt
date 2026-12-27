@@ -151,6 +151,9 @@ class GitHub(private val token: String?) {
     }
 
     /** The newest release of this app itself. */
+    /** Its tag, when it is newer than the app that is running. */
+    suspend fun newerSelf(): String? = own()?.takeIf { !it.draft && (selfCode(it.tag_name) ?: 0) > BuildConfig.VERSION_CODE }?.tag_name
+
     suspend fun own(): GhRelease? = text("${Hosts.api}/repos/${Hosts.OWN_REPO}/releases/latest", auth = false)?.let { json.decodeFromString(it) }
 }
 

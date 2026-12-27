@@ -104,6 +104,10 @@ fun kindOf(app: App, state: AppState, installed: Installed?, fingerprint: String
     return if (newer) Kind.UPDATE else Kind.CURRENT
 }
 
+/** android-v1.2.3 is version code 10203, the same rule as in app/build.gradle.kts */
+fun selfCode(tag: String): Int? =
+    Regex("^android-v(\\d+)\\.(\\d+)\\.(\\d+)$").find(tag)?.groupValues?.drop(1)?.fold(0) { n, part -> n * 100 + part.toInt() }
+
 private val REPO = Regex("^[\\w.-]+/[\\w.-]+$")
 fun isRepo(s: String) = REPO.matches(s) && s.split('/').none { it == "." || it == ".." }
 

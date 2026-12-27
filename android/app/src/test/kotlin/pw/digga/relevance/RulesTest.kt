@@ -19,6 +19,7 @@ import pw.digga.relevance.data.isReleaseUrl
 import pw.digga.relevance.data.json
 import pw.digga.relevance.data.kindOf
 import pw.digga.relevance.data.repoFrom
+import pw.digga.relevance.data.selfCode
 
 class RulesTest {
     private val key = "A7:64:26"
@@ -59,6 +60,12 @@ class RulesTest {
         for (s in listOf("me/apps", " https://github.com/me/apps ", "https://relevance.digga.pw/store/me/apps", "relevance.digga.pw/store/me/apps/youtube", "relevance://store/me/apps"))
             assertEquals(s, "me/apps", repoFrom(s))
         for (s in listOf("", "me", "https://relevance.digga.pw", "https://github.com/me", "../x", "a b/c")) assertNull(s, repoFrom(s))
+    }
+
+    @Test fun comparesItsOwnVersion() {
+        assertEquals(10203, selfCode("android-v1.2.3"))
+        assertEquals(BuildConfig.VERSION_CODE, selfCode("android-v" + BuildConfig.VERSION_NAME))
+        assertNull(selfCode("v9.9.9"))
     }
 
     @Test fun readsNewerFiles() {

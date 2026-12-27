@@ -37,6 +37,11 @@ class Prefs(private val context: Context) {
         get() = p.getStringSet("told", emptySet())!!.toSet()
         set(v) = p.edit().putStringSet("told", v).apply()
 
+    /** The version of this app the user was told about */
+    var toldSelf: String?
+        get() = p.getString("toldSelf", null)
+        set(v) = p.edit().putString("toldSelf", v).apply()
+
     /** The secret half of a sign-in that is under way */
     var verifier: String?
         get() = p.getString("verifier", null)

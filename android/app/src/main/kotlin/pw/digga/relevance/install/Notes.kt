@@ -50,7 +50,7 @@ object Notes {
     fun attention(c: Context, id: String, title: String, text: String) =
         show(c, id, 3, builder(c, "attention", id).setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text)).build())
 
-    fun problem(c: Context, id: String, why: String) = attention(c, id, "${name(c, id)} was not updated", why)
+    fun problem(c: Context, id: String, why: String) = if (!Prefs(c).notify) Unit else attention(c, id, "${name(c, id)} was not updated", why)
 
     fun confirm(c: Context, id: String, question: Intent) = show(
         c, id, 4,

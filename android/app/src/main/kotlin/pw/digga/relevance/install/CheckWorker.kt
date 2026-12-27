@@ -20,6 +20,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result {
         val c = applicationContext
         val prefs = Prefs(c)
+        self(prefs)
         val repo = prefs.repo ?: return Result.success()
         val snap = try {
             GitHub(prefs.token).store(repo)
@@ -50,6 +51,21 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         }
         prefs.told = now
         return Result.success()
+    }
+
+    /** This app updates itself too, but not while it is being used, because Android closes it for that. */
+    private suspend fun self(prefs: Prefs) {
+        val tag = try {
+            GitHub(null).newerSelf() ?: return
+        } catch (e: Problem) {
+            return // the next check is a few hours away
+        }
+        if (Installs.ask != null || Installs.state.value[Installs.SELF] != null) return
+        if (prefs.autoUpdate && Build.VERSION.SDK_INT >= 31) Installs.start(applicationContext, Installs.SELF, tag, byUser = false)
+        else if (prefs.notify && prefs.toldSelf != tag) {
+            Notes.updates(applicationContext, listOf("Relevance"))
+            prefs.toldSelf = tag
+        }
     }
 
     companion object {
