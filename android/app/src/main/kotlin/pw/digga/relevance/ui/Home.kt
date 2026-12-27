@@ -2,32 +2,24 @@ package pw.digga.relevance.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ripple
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,50 +32,74 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.max
 import pw.digga.relevance.AppModel
+import pw.digga.relevance.At
 import pw.digga.relevance.R
 import pw.digga.relevance.Ui
+import pw.digga.relevance.data.Build
+import pw.digga.relevance.data.GitHub
+import pw.digga.relevance.data.Installed
 import pw.digga.relevance.data.Item
 import pw.digga.relevance.data.Kind
 import pw.digga.relevance.install.Installs
 import pw.digga.relevance.install.Progress
+import pw.digga.relevance.install.item
+import pw.digga.relevance.install.items
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyListState, onApp: (String) -> Unit, onSettings: () -> Unit, onOpen: (Item) -> Unit, onAdd: () -> Unit) {
+fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyListState, go: (String) -> Unit, onOpen: (Item) -> Unit) {
     val c = C
     val pull = rememberPullToRefreshState()
-    val updates = ui.items.filter { it.kind == Kind.UPDATE }
-    val attention = ui.items.filter { it.state.attention != null && it.app.enabled }
-    val here = ui.items.filter { it.kind == Kind.CURRENT || it.kind == Kind.FOREIGN }
-    val missing = ui.items.filter { it.kind == Kind.MISSING }
-    val unbuilt = ui.items.filter { it.kind == Kind.UNBUILT }
+    val onApp = go
+    var query by rememberSaveable { mutableStateOf("") }
+    val words = query.trim().lowercase()
+    val found = remember(ui.items, words) { if (words.isEmpty()) ui.items else ui.items.filter { words in it.app.title.lowercase() || words in it.pkg.lowercase() || words in it.app.listing.summary.lowercase() } }
+    val updates = found.filter { it.kind == Kind.UPDATE }
+    val attention = found.filter { it.state.attention != null && it.app.enabled }
+    val here = found.filter { it.kind == Kind.CURRENT || it.kind == Kind.FOREIGN }
+    val missing = found.filter { it.kind == Kind.MISSING }
+    val unbuilt = found.filter { it.kind == Kind.UNBUILT }
     PullToRefreshBox(
         ui.loading, model::refresh, Modifier.fillMaxSize().background(c.bg), pull,
         indicator = {
@@ -101,7 +117,9 @@ fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyLis
             Modifier.fillMaxSize(), list,
             contentPadding = PaddingValues(bottom = 104.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         ) {
-            item("hero") { Hero(ui, updates, installs, model, list, onSettings) }
+            item("hero") { Hero(ui, ui.items.filter { it.kind == Kind.UPDATE }, installs, model, list, go) }
+            if (ui.items.size > 7) item("search") { Field(query, { query = it }, "Search your apps", R.drawable.ic_search, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), clear = true) }
+            if (words.isNotEmpty() && found.isEmpty()) item("none") { Text("Nothing matches “$query”.", Modifier.padding(22.dp), color = c.muted) }
             ui.error?.let { e -> item("error") { Notice("The store couldn't be refreshed", e, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp), c.errorC, c.error, R.drawable.ic_error) } }
             if (ui.own != null) item("own") {
                 val p = installs[Installs.SELF]
@@ -129,7 +147,7 @@ fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyLis
             }
         }
         // small while the list moves down, whole again as soon as it goes back up
-        if (ui.snapshot != null && ui.canEdit != false) AddButton(list, onAdd, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(18.dp))
+        if (ui.snapshot != null && ui.canEdit != false) AddButton(list, { go(At.ADDING) }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(18.dp))
     }
 }
 
@@ -169,7 +187,7 @@ private fun LazyListScope.rows(name: String, list: List<Item>, ui: Ui, installs:
 }
 
 @Composable
-private fun Hero(ui: Ui, updates: List<Item>, installs: Map<String, Progress>, model: AppModel, list: LazyListState, onSettings: () -> Unit) {
+private fun Hero(ui: Ui, updates: List<Item>, installs: Map<String, Progress>, model: AppModel, list: LazyListState, go: (String) -> Unit) {
     val c = C
     Box(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(290.dp).clipToBounds()) { Image(
@@ -187,7 +205,15 @@ private fun Hero(ui: Ui, updates: List<Item>, installs: Map<String, Progress>, m
         Column(Modifier.statusBarsPadding().padding(start = 22.dp, end = 16.dp, top = 10.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Sprout(rememberGrowth(), Modifier.size(42.dp))
-                RoundButton(R.drawable.ic_settings, "Settings", onSettings)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (ui.login != null) Box {
+                        RoundButton(R.drawable.ic_build, "Builds", { go(At.BUILDS) })
+                        // a bud that opens while something is built
+                        val live by animateFloatAsState(if (ui.running.isEmpty()) 0f else 1f, spring(.4f, 300f), label = "live")
+                        Box(Modifier.align(Alignment.TopEnd).size(13.dp).graphicsLayer { scaleX = live; scaleY = live }.clip(CircleShape).background(c.plum))
+                    }
+                    RoundButton(R.drawable.ic_settings, "Settings", { go(At.SETTINGS) })
+                }
             }
             Spacer(Modifier.height(66.dp))
             Text(ui.snapshot?.config?.settings?.store?.title?.ifBlank { null } ?: ui.repo.orEmpty().substringAfter('/'), Modifier.semantics { heading() }, style = T.title, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -279,6 +305,7 @@ private fun AppRow(i: Item, ui: Ui, p: Progress?, model: AppModel, onClick: () -
             Column(Modifier.weight(1f)) {
                 Text(i.app.title, style = T.name, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val v = i.state.current?.version
+                if (!i.app.enabled) Text("Automatic builds are off", style = T.small, color = c.terra)
                 Text(
                     when (i.kind) {
                         Kind.UPDATE -> if (i.installed!!.version == v) "$v, new build" else "${i.installed.version} → $v"

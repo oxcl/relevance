@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build:engine": "bun build engine/main.ts --target node --format esm --outfile app/src/generated/engine.mjs --minify-syntax",
+    "build:engine": "bun build engine/main.ts --target node --format esm --outfile app/src/generated/engine.mjs --minify-syntax && cp app/src/generated/engine.mjs app/public/relevance-engine.mjs",
     "dev": "bun run build:engine && bun run build:mcp && vite --config app/vite.config.ts",
     "build:mcp": "bun build mcp/server.ts --target node --format esm --outfile app/public/relevance-mcp.mjs --minify-syntax",
     "test": "bun test tests/",

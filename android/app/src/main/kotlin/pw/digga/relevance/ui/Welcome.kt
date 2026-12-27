@@ -1,5 +1,6 @@
 package pw.digga.relevance.ui
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -48,9 +49,10 @@ import androidx.compose.ui.unit.dp
 import pw.digga.relevance.AppModel
 import pw.digga.relevance.R
 import pw.digga.relevance.Ui
+import pw.digga.relevance.data.GitHub
 
 @Composable
-fun Welcome(ui: Ui, model: AppModel) {
+fun Welcome(ui: Ui, model: AppModel, onNew: () -> Unit) {
     val c = C
     val context = LocalContext.current
     var address by rememberSaveable { mutableStateOf("") }
@@ -78,13 +80,14 @@ fun Welcome(ui: Ui, model: AppModel) {
         Spacer(Modifier.height(28.dp))
 
         val stores = ui.stores.orEmpty()
-        if (stores.size > 1) {
-            Text("Which store do you want to use?", Modifier.fillMaxWidth().padding(bottom = 8.dp), style = T.strong)
+        if (stores.isNotEmpty()) {
+            Text(if (stores.size == 1) "Your store" else "Which store do you want to use?", Modifier.fillMaxWidth().padding(bottom = 8.dp), style = T.strong)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { stores.forEach { s -> Card(onClick = { if (!busy) model.choose(s) }) { Text(s, style = T.strong) } } }
         } else if (ui.login == null) {
             Pill("Sign in with GitHub", { model.signIn(context) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_person, big = true, enabled = !busy)
         }
         Spacer(Modifier.height(10.dp))
+        if (ui.login != null && ui.stores != null) Pill(if (stores.isEmpty()) "Create your store" else "Create another store", onNew, Modifier.padding(bottom = 10.dp).fillMaxWidth(), if (stores.isEmpty()) Tone.MAIN else Tone.SOFT, R.drawable.ic_sprout, big = true, enabled = !busy)
         if (!typing) Pill("Enter a store's address", { typing = true }, Modifier.fillMaxWidth(), Tone.SOFT, big = true, enabled = !busy)
         AnimatedVisibility(typing, enter = expandVertically() + fadeIn()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -1,7 +1,6 @@
 package pw.digga.relevance.ui
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -10,9 +9,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,34 +36,64 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImage
+import kotlin.math.abs
+import kotlin.math.min
 import pw.digga.relevance.AppModel
+import pw.digga.relevance.At
 import pw.digga.relevance.R
 import pw.digga.relevance.Ui
+import pw.digga.relevance.data.Attention
+import pw.digga.relevance.data.BUILTIN
+import pw.digga.relevance.data.Build
+import pw.digga.relevance.data.Change
+import pw.digga.relevance.data.GitHub
 import pw.digga.relevance.data.Hosts
 import pw.digga.relevance.data.Item
 import pw.digga.relevance.data.Kind
+import pw.digga.relevance.data.Origin
+import pw.digga.relevance.data.Recipe
+import pw.digga.relevance.data.missingCompanion
+import pw.digga.relevance.data.recipeOf
+import pw.digga.relevance.data.remove
+import pw.digga.relevance.data.toolName
 import pw.digga.relevance.install.Progress
 
 @Composable
-fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, onOpen: () -> Unit, onRemove: () -> Unit, onLink: (String) -> Unit, onEdit: () -> Unit) {
+fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, go: (String) -> Unit, onOpen: () -> Unit, onRemove: () -> Unit, onLink: (String) -> Unit) {
     val c = C
     val current = i.state.current
+    val context = LocalContext.current
+    val edit = ui.login != null && ui.canEdit != false
+    val onEdit = { model.plan.edit(i.app); go(At.PLANTING) }
     Column(Modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(if (c.dark) c.oliveC.copy(alpha = .55f) else c.oliveC, c.bg)))) {
             Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                RoundButton(R.drawable.ic_back, "Back", onBack)
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    RoundButton(R.drawable.ic_back, "Back", onBack)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (edit) RoundButton(R.drawable.ic_edit, "Change ${i.app.title}", onEdit)
+                        if (!ui.private) RoundButton(R.drawable.ic_share, "Share ${i.app.title}", { share(context, "${Hosts.site}/store/${ui.repo}/${i.app.id}", i.app.title) })
+                    }
+                }
                 Row(Modifier.padding(horizontal = 6.dp, vertical = 18.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
                     AppIcon(i, ui.repo.orEmpty(), model.token, 92.dp, Modifier.flies("icon:${i.app.id}"))
                     Column {
@@ -85,12 +118,16 @@ fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, o
 
             i.state.attention?.let { a ->
                 Notice("Needs attention", a.message, icon = R.drawable.ic_warning) {
-                    a.details.take(8).forEach { Text("• $it", style = T.small, color = c.onAmberC) }
+                    if (a.details.joinToString(" ") != a.message) a.details.take(8).forEach { Text("• $it", style = T.small, color = c.onAmberC) }
+                    if (edit) Settle(a, i, ui, model, onEdit, go)
                 }
             }
-            AnimatedVisibility(i.app.id in ui.running, enter = expandVertically(spring(.8f, 300f)) + fadeIn(), exit = shrinkVertically() + fadeOut()) { Building(ui, i) }
+            AnimatedVisibility(i.app.id in ui.running, enter = expandVertically(spring(.8f, 300f)) + fadeIn(), exit = shrinkVertically() + fadeOut()) { Building(ui, i) { ui.running[i.app.id]?.id?.takeIf { it > 0 }?.let { go(At.RUN + it) } } }
 
-            if (i.app.listing.summary.isNotBlank()) Text(i.app.listing.summary, Modifier.padding(horizontal = 6.dp), color = c.text2)
+            missingCompanion(i.app.tool, i.app.patches.map { it.name }, ui.items.map { it.app })?.takeIf { edit }?.let { m ->
+                Notice("${i.app.title} needs ${m.name}", "Without it, signing in to Google doesn't work.", Modifier, c.plumC, c.plum, R.drawable.ic_extension) { Pill("Add it", { model.companion(m) }, Modifier.padding(top = 8.dp), enabled = "companion" !in ui.busy) }
+            }
+            About(i, ui, model, onLink)
 
             if (current != null && current.patches.isNotEmpty()) Fold(if (current.patches.size == 1) "One patch" else "${current.patches.size} patches", R.drawable.ic_extension) {
                 current.patches.forEach { Text(it, Modifier.padding(vertical = 5.dp), color = c.text2) }
@@ -114,7 +151,7 @@ fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, o
             if (i.state.history.isNotEmpty()) Fold("Builds", R.drawable.ic_build) {
                 i.state.history.sortedByDescending { it.at }.take(12).forEach { b ->
                     val ok = b.status == "ok" || b.status == "success"
-                    Row(Modifier.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(ui.login != null && b.runId > 0) { go(At.RUN + b.runId) }.padding(vertical = 8.dp), Arrangement.spacedBy(12.dp)) {
                         Icon(painterResource(if (ok) R.drawable.ic_check else R.drawable.ic_error), if (ok) "Worked" else "Failed", Modifier.size(22.dp), if (ok) c.olive else c.error)
                         Column {
                             Text(listOfNotNull(b.version, ago(b.at)).joinToString(", "))
@@ -125,21 +162,22 @@ fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, o
             }
             Card {
                 if (ui.login != null) Line(R.drawable.ic_build, if (i.app.id in ui.running) "A build is running" else "Build now", i.app.id !in ui.running) { model.build(i) }
-                if (ui.login != null && ui.canEdit != false) Line(R.drawable.ic_tune, if (i.app.tool == "none") "Add patches" else "Change patches", onClick = onEdit)
-                Line(R.drawable.ic_open, "More on the website") { onLink("${Hosts.site}/apps/${i.app.id}") }
+                if (edit) {
+                    if (i.app.source?.type != "url" && i.app.source?.type != "upload") Line(R.drawable.ic_update, "Look for a new version", "check" !in ui.busy) { model.check(i) }
+                    Line(R.drawable.ic_tune, "Change patches, icon and texts", onClick = onEdit)
+                    Line(R.drawable.ic_layers, "Make a second one of it") { model.plan.copy(i.app); go(At.PLANTING) }
+                }
+                Line(R.drawable.ic_science, "Share how it's built", more = "Others can build the same with their own key") {
+                    val sources = pw.digga.relevance.data.BUILTIN + ui.snapshot?.config?.patchSources.orEmpty()
+                    share(context, "${Hosts.site}/recipe#${recipeOf(i.app, sources)}", "Recipe for ${i.app.title}")
+                }
+                if (edit) Toggle("Build new versions by itself", if (i.app.enabled) null else "Only when you start a build", i.app.enabled, "enable" !in ui.busy) { model.enable(i, it) }
                 if (i.installed != null && i.kind != Kind.FOREIGN) Line(R.drawable.ic_remove, "Remove from this phone", onClick = onRemove)
-                if (ui.login != null && ui.canEdit == true) {
-                    var sure by rememberSaveable { mutableStateOf(false) }
-                    AnimatedContent(sure, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "sure") { asked ->
-                        if (!asked) Line(R.drawable.ic_remove, "Take it out of the store") { sure = true }
-                        else Column(Modifier.padding(6.dp), Arrangement.spacedBy(10.dp)) {
-                            Text("Take ${i.app.title} out of your store? It gets no more updates. A copy on your phone stays, and so do the files on GitHub.", color = c.text2)
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Pill("Take it out", { sure = false; model.remove(i) }, tone = Tone.WARN)
-                                Pill("Keep it", { sure = false }, tone = Tone.QUIET)
-                            }
-                        }
-                    }
+                if (edit) {
+                    var files by rememberSaveable { mutableStateOf(false) }
+                    Sure(R.drawable.ic_delete, "Take it out of the store", "Take ${i.app.title} out of your store? It gets no more updates. A copy on your phone stays.", "Take it out", "remove" !in ui.busy, {
+                        Toggle("Delete its files on GitHub too", "All versions that were built", files) { files = it }
+                    }) { model.remove(i, files) }
                 }
             }
             Spacer(Modifier.height(24.dp).navigationBarsPadding())
@@ -148,23 +186,100 @@ fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, o
 }
 
 @Composable
-fun Line(@DrawableRes icon: Int, text: String, enabled: Boolean = true, onClick: () -> Unit) {
+fun Line(@DrawableRes icon: Int, text: String, enabled: Boolean = true, more: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(enabled, onClick = onClick).graphicsLayer { alpha = if (enabled) 1f else .5f }.padding(horizontal = 6.dp, vertical = 13.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
         Icon(painterResource(icon), null, Modifier.size(22.dp), C.muted)
-        Text(text, style = T.strong)
+        Column(Modifier.weight(1f)) {
+            Text(text, style = T.strong)
+            if (!more.isNullOrBlank()) Text(more, style = T.small, color = C.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** What can be done about a notice */
+@Composable
+private fun Settle(a: Attention, i: Item, ui: Ui, model: AppModel, onEdit: () -> Unit, go: (String) -> Unit) {
+    val free = "settle" !in ui.busy
+    var trust by rememberSaveable { mutableStateOf(false) }
+    if (trust) {
+        Text("Only go on if you know that the developer really changed the key, for example from their own announcement. The next download then counts as the original.", Modifier.padding(top = 8.dp), style = T.small, color = C.onAmberC)
+        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
+            Pill("Trust it and build", { trust = false; model.settle(i, trust = true) }, tone = Tone.WARN, enabled = free)
+            Pill("Cancel", { trust = false }, tone = Tone.QUIET)
+        }
+        return
+    }
+    Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+        when (a.kind) {
+            "build-failed" -> Pill("Try again", { model.build(i) }, enabled = i.app.id !in ui.running)
+            "signature-changed" -> Pill("Trust the new key", { trust = true })
+            "check-failed" -> Pill("Look again", { model.check(i) }, enabled = "check" !in ui.busy)
+            else -> Pill("Look at the patches", onEdit)
+        }
+        i.state.history.maxByOrNull { it.at }?.runId?.takeIf { it > 0 && a.kind == "build-failed" }?.let { run -> Pill("What happened", { go(At.RUN + run) }, tone = Tone.QUIET) }
+        Pill("Put it away", { model.settle(i) }, tone = Tone.QUIET, enabled = free)
+    }
+}
+
+/** What the store says about the app, and where it comes from */
+@Composable
+private fun About(i: Item, ui: Ui, model: AppModel, onLink: (String) -> Unit) {
+    val c = C
+    val l = i.app.listing
+    if (l.summary.isNotBlank()) Text(l.summary, Modifier.padding(horizontal = 6.dp), color = c.text2)
+    if (l.screenshots.isNotEmpty()) {
+        var big by remember { mutableStateOf<Int?>(null) }
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+            l.screenshots.forEachIndexed { n, s ->
+                AsyncImage(storeImage(ui, model, s), "Picture ${n + 1}", Modifier.height(230.dp).widthIn(min = 90.dp).clip(RoundedCornerShape(20.dp)).background(c.container).clickable { big = n }, contentScale = ContentScale.FillHeight)
+            }
+        }
+        big?.let { n -> Shots(l.screenshots, n, ui, model) { big = null } }
+    }
+    if (l.description.isNotBlank()) Fold("Description", R.drawable.ic_edit) {
+        Rich(l.description)
+        if (!l.website.isNullOrBlank() && l.website.startsWith("http")) Pill("Website", { onLink(l.website) }, Modifier.padding(top = 10.dp), Tone.QUIET, R.drawable.ic_open)
+    }
+    Fold("Source and updates", R.drawable.ic_download) {
+        val s = i.app.source
+        val origin = Origin(s?.type.orEmpty(), s?.url.orEmpty())
+        Fact("From", origin.place)
+        Fact("Category", l.category)
+        Fact("Built with", toolName(i.app.tool) + (i.state.current?.patchVersion?.let { " $it" } ?: ""))
+        Fact("Newest there", i.state.latestAvailable)
+        Fact("Built next", i.app.pin?.ifBlank { null }?.let { "$it, always" } ?: i.state.targetVersion)
+        Fact("Last looked", ago(i.state.checkedAt))
+        Fact("Package", i.pkg)
+        Fact("Original key", i.state.sourceCert?.sha256?.firstOrNull()?.take(16)?.chunked(4)?.joinToString(" ")?.uppercase()?.let { "$it, known since ${ago(i.state.sourceCert.firstSeen)}" } ?: "Remembered at the first build")
+        if (origin.type != "upload" && origin.url.startsWith("https://")) Pill("Open the source", { onLink(origin.url) }, Modifier.padding(top = 8.dp), Tone.QUIET, R.drawable.ic_open)
+    }
+}
+
+/** The pictures of an app over the whole screen */
+@Composable
+private fun Shots(all: List<String>, at: Int, ui: Ui, model: AppModel, onClose: () -> Unit) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val pager = rememberPagerState(at) { all.size }
+    HorizontalPager(pager, Modifier.fillMaxSize().background(Color(0xF01B1612)), pageSpacing = 16.dp) { n ->
+        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = onClose), Alignment.Center) {
+            AsyncImage(
+                storeImage(ui, model, all[n]), "Picture ${n + 1}",
+                Modifier.fillMaxSize().padding(18.dp, 60.dp).graphicsLayer { val off = ((pager.currentPage - n) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f); val s = 1 - kotlin.math.abs(off) * .12f; scaleX = s; scaleY = s; rotationZ = off * -3f },
+                contentScale = ContentScale.Fit,
+            )
+        }
     }
 }
 
 /** The steps of a running build, with a vine that has grown as far as the build has come. */
 @Composable
-private fun Building(ui: Ui, i: Item) {
+private fun Building(ui: Ui, i: Item, onClick: () -> Unit) {
     val c = C
     val steps = ui.steps[i.app.id].orEmpty()
     val done = steps.count { it.status == "completed" }
-    Card(back = c.plumC) {
+    Card(back = c.plumC, onClick = onClick) {
         Text("Building", style = T.name, color = c.plum)
         Text(steps.find { it.status == "in_progress" }?.title ?: "GitHub is getting ready", style = T.small, color = c.plum)
         Vine(if (steps.isEmpty()) null else (done + .5f) / steps.size, Modifier.fillMaxWidth().padding(top = 8.dp).height(28.dp), c.plum, c.terra, c.plum.copy(alpha = .18f))

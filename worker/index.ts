@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { resolveSource, apkpureCodes } from '../shared/sources';
 import type { AppSource } from '../shared/types';
 import { ENGINE_VERSION } from '../shared/types';
+import { BUILD_WORKFLOW, PUBLISH_WORKFLOW, repoReadme, updateWorkflow } from '../shared/templates';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -129,6 +130,26 @@ export default {
       // auth --------------------------------------------------------------
       if (p === '/api/config') {
         return json({ oauth: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET), email: Boolean(env.EMAIL && env.SESSION_SECRET), engineVersion: ENGINE_VERSION }, 200, { 'cache-control': 'no-store' });
+      }
+      // what a store's repository needs to build: the website carries this itself, the Android app asks for it
+      if (p === '/api/engine') {
+        const [owner, repo] = (url.searchParams.get('repo') || '').split('/');
+        if (!owner || !repo) return err('Which repository?');
+        const r = await env.ASSETS.fetch(new URL('/relevance-engine.mjs', url.origin));
+        const engine = await r.text();
+        // an unknown path answers with the website's page
+        if (!r.ok || /^\s*</.test(engine)) return err('The build engine is missing on this server', 503);
+        return json({
+          version: ENGINE_VERSION,
+          files: {
+            '.relevance/engine.mjs': engine,
+            '.relevance/engine.version': `${ENGINE_VERSION}\n`,
+            '.github/workflows/relevance-build.yml': BUILD_WORKFLOW,
+            '.github/workflows/relevance-publish.yml': PUBLISH_WORKFLOW,
+            '.github/workflows/relevance-update.yml': updateWorkflow(`${owner}/${repo}`),
+          },
+          readme: repoReadme(owner, repo, url.origin, `https://${owner.toLowerCase()}.github.io/${repo}`),
+        }, 200, { 'cache-control': 'no-store' });
       }
       if (p === '/api/auth/login') {
         if (!env.GITHUB_CLIENT_ID) return err('GitHub sign-in is not configured on this server', 503);

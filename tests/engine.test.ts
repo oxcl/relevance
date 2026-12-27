@@ -5,7 +5,7 @@ process.env.RELEVANCE_REPO = 'azad/my-apps';
 process.env.GITHUB_TOKEN ||= 'test';
 const { parseListPatches, fromPatchesList } = await import('../engine/patches');
 const { rewriteManifest } = await import('../engine/build');
-import { pickTarget, compareVersions } from '../shared/logic';
+import { pickTarget, compareVersions, isReleaseOf } from '../shared/logic';
 import { readFileSync } from 'node:fs';
 
 const sample = `INFO: Index: 0
@@ -289,4 +289,14 @@ test('renamed patches: new capitals are the same patch, other new names are expl
   expect(findPatch(index, 'GmsCore support', yt)).toBeUndefined();
   expect(missingText(index, ['GmsCore support'], yt)).toContain('now called "MicroG support"');
   expect(missingText(index, ['Video ads'], yt)).toBe('Patches you picked are no longer offered by Morphe 2.8.0: Video ads.');
+});
+
+test('deleting an app leaves the releases of its duplicates alone', () => {
+  const others = ['maps-2', 'mapsy'];
+  expect(isReleaseOf('maps-1.2.3-ab12cd', 'maps', others)).toBe(true);
+  expect(isReleaseOf('source-maps-1.2.3', 'maps', others)).toBe(true);
+  expect(isReleaseOf('maps-2-1.2.3-ab12cd', 'maps', others)).toBe(false);
+  expect(isReleaseOf('source-maps-2-1.0', 'maps', others)).toBe(false);
+  expect(isReleaseOf('mapsy-1.0-ab12cd', 'maps', others)).toBe(false);
+  expect(isReleaseOf('maps-2-1.2.3-ab12cd', 'maps-2', ['maps'])).toBe(true);
 });

@@ -58,5 +58,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
+    // live build logs
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // GitHub takes secrets only sealed with Curve25519, which Android doesn't have
+    implementation("org.bouncycastle:bcprov-jdk18on:1.82")
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
 }

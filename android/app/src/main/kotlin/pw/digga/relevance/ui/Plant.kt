@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -49,6 +50,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
@@ -66,6 +68,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -78,6 +81,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.hypot
+import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
@@ -87,20 +91,28 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import pw.digga.relevance.AppModel
+import pw.digga.relevance.At
 import pw.digga.relevance.PlanUi
 import pw.digga.relevance.R
+import pw.digga.relevance.Saved
 import pw.digga.relevance.Ui
+import pw.digga.relevance.data.Change
+import pw.digga.relevance.data.CustomPatch
 import pw.digga.relevance.data.Draft
+import pw.digga.relevance.data.GitHub
+import pw.digga.relevance.data.Kind
 import pw.digga.relevance.data.Option
 import pw.digga.relevance.data.Patch
+import pw.digga.relevance.data.isPackage
 import pw.digga.relevance.data.missingCompanion
 import pw.digga.relevance.data.newestFirst
 import pw.digga.relevance.data.recommended
 import pw.digga.relevance.data.target
+import pw.digga.relevance.install.items
 
 /** Step two: which patches? The recommended ones are on already, so that one tap is enough. Also changes an app of the store. */
 @Composable
-fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, onDone: (String) -> Unit) {
+fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String) -> Unit, onDone: (String) -> Unit) {
     val c = C
     // the page stays as it is while it slides away
     val kept = remember { arrayOfNulls<Draft>(1) }
@@ -116,11 +128,14 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, onDone: (St
     val word = if (d.tool == "lspatch") "module" else "patch"
     var query by rememberSaveable { mutableStateOf("") }
     var more by rememberSaveable { mutableStateOf(false) }
+    var custom by remember { mutableStateOf<CustomPatch?>(null) }
     var options by remember { mutableStateOf<Patch?>(null) }
     val shown = remember(patches, query) { patches.filter { it.has(query) } }
     val others = remember(universal, query) { universal.filter { it.has(query) } }
-    val count = d.chosen.size + d.own
-    val ready = plan.lists != null && !target.clash && gone.isEmpty() && plan.sourceProblem == null && (d.source == null || count > 0) && !(plan.asking && d.id == null)
+    val count = d.count
+    val clash = remember(ui.items, d.finalPkg) { ui.items.find { it.app.id != d.id && it.pkg == d.finalPkg } }
+    val wrong = d.newPkg.isNotBlank() && !isPackage(d.newPkg)
+    val ready = clash == null && !wrong && plan.lists != null && !target.clash && gone.isEmpty() && plan.sourceProblem == null && (d.source == null || count > 0) && !(plan.asking && d.was == null)
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
         LazyColumn(Modifier.fillMaxSize().imePadding(), rememberLazyListState(), contentPadding = PaddingValues(bottom = 200.dp)) {
@@ -129,15 +144,31 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, onDone: (St
                     Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                         RoundButton(R.drawable.ic_back, "Back", onBack)
                         Row(Modifier.padding(start = 6.dp, end = 6.dp, top = 18.dp, bottom = 10.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
-                            val item = d.id?.let { id -> ui.items.find { it.app.id == id } }
-                            if (item != null) AppIcon(item, ui.repo.orEmpty(), model.token, 92.dp, Modifier.flies("icon:${d.id}")) else PickIcon(d.pkg, d.name, d.iconUrl, d.iconFile, 92.dp, Modifier.flies("pick:${d.pkg}"))
+                            val drawn = d.icon?.files?.whole
+                            val item = (d.id ?: d.was?.id)?.takeIf { d.icon == null && !d.moved }?.let { id -> ui.items.find { it.app.id == id } }
+                            if (item != null) AppIcon(item, ui.repo.orEmpty(), model.token, 92.dp, Modifier.flies("icon:${d.id}")) else PickIcon(d.pkg, d.name, d.iconUrl, drawn ?: d.iconFile, 92.dp, Modifier.flies("pick:${d.pkg}"))
                             Column(Modifier.weight(1f)) {
                                 Text(d.title, Modifier.semantics { heading() }, style = T.title.copy(fontSize = T.section.fontSize * 1.35f, lineHeight = T.section.lineHeight * 1.25f), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(d.pkg, style = T.small, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(d.finalPkg, style = T.small, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                 }
+            }
+            item("about") {
+                Row(Modifier.animateItem().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+                    Pill("Icon", { go(At.ICON) }, tone = Tone.QUIET, icon = R.drawable.ic_palette)
+                    Pill("Store page", { go(At.TEXTS) }, tone = Tone.QUIET, icon = R.drawable.ic_storefront)
+                    Pill("From ${d.origin.place.let { if (it == "Your own file") "your file" else if (it == "A link") "a link" else it }}", { go(At.FROM) }, tone = Tone.QUIET, icon = R.drawable.ic_download)
+                }
+            }
+            if (clash != null) item("taken") {
+                Notice("${clash.app.title} has the same package", "Android can only have one of them. Give this one another package name, and both fit on the phone.", side().animateItem(), icon = R.drawable.ic_swap) {
+                    Pill("Give it another", { p.repackage(otherPackage(d, ui)) }, Modifier.padding(top = 8.dp), Tone.WARN)
+                }
+            }
+            if (d.source != null && !d.source.builtin && ui.snapshot?.config?.patchSources.orEmpty().none { it.id == d.source.id }) item("newlist") {
+                Notice("${d.source.name} is added to your patch lists", "The patches come from ${d.source.url.removePrefix("https://")}. Only use it if you trust the people behind it.", side().animateItem(), c.plumC, c.plum, R.drawable.ic_extension)
             }
             plan.sourceProblem?.let { e ->
                 item("source") { Notice("The app can't be downloaded", e, side().animateItem(), c.errorC, c.error, R.drawable.ic_error) { Pill("Try again", p::retry, Modifier.padding(top = 8.dp), Tone.QUIET) } }
@@ -169,7 +200,7 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, onDone: (St
                     }
                 }
             }
-            if (plan.lists != null) item("version") { Version(d, target.version, target.supported, plan.asking, p::pin, p::rename, Modifier.animateItem()) }
+            if (plan.lists != null) item("version") { Version(d, target.version, target.supported, plan.asking, p::pin, p::rename, p::repackage, { p.repackage(otherPackage(d, ui)) }, wrong, Modifier.animateItem()) }
 
             if (patches.isNotEmpty()) item("bar") {
                 Column(Modifier.animateItem().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), Arrangement.spacedBy(12.dp)) {
@@ -184,7 +215,18 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, onDone: (St
             }
             items(shown.size, { "s:${shown[it].name}" }, { "patch" }) { PatchRow(shown[it], d.chosen[shown[it].name], p::toggle) { options = it } }
             if (patches.isNotEmpty() && shown.isEmpty() && others.isEmpty()) item("nothing") { Text("Nothing matches “$query”.", Modifier.animateItem().padding(22.dp), color = c.muted) }
-            if (d.own > 0) item("own") { Text(if (d.own == 1) "One patch of your own is added on top. You can change it on the website." else "${d.own} patches of your own are added on top. You can change them on the website.", Modifier.animateItem().padding(horizontal = 22.dp, vertical = 10.dp), style = T.small, color = c.muted) }
+            if (d.source != null) {
+                item("own") {
+                    Row(Modifier.animateItem().padding(start = 22.dp, end = 16.dp, top = 14.dp, bottom = 4.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Your own $word${if (word == "patch") "es" else "s"}", style = T.name, color = c.ink)
+                            Text("From a file or a repository", style = T.small, color = c.muted)
+                        }
+                        RoundButton(R.drawable.ic_add, "Add your own $word", { custom = CustomPatch() })
+                    }
+                }
+                items(d.own.size, { "o:${d.own[it].id}" }, { "own" }) { n -> val o = d.own[n]; OwnRow(o, { p.own(o.copy(enabled = it)) }) { custom = o } }
+            }
             if (universal.isNotEmpty()) {
                 item("more") {
                     val turn by animateFloatAsState(if (more) 180f else 0f, spring(.6f, 300f), label = "turn")
@@ -201,11 +243,11 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, onDone: (St
         }
 
         // the vine along the bottom grows a leaf for the patches that are on
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(0f to c.bg.copy(alpha = 0f), .2f to c.bg.copy(alpha = .94f), 1f to c.bg)).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 14.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(0f to c.bg.copy(alpha = 0f), .22f to c.bg.copy(alpha = .97f), 1f to c.bg)).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 14.dp)) {
             AnimatedVisibility(plan.saveProblem != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Notice("It couldn't be saved", plan.saveProblem, Modifier.padding(bottom = 10.dp), c.errorC, c.error, R.drawable.ic_error)
             }
-            if (d.source != null && patches.isNotEmpty() || plan.saving) Vine(if (plan.saving) null else (d.chosen.size.toFloat() / patches.size).coerceIn(0f, 1f), Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(28.dp))
+            if (d.source != null && patches.isNotEmpty() || plan.saving) Vine(if (plan.saving) plan.sending else (d.chosen.size.toFloat() / patches.size).coerceIn(0f, 1f), Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(28.dp))
             Row(Modifier.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (d.source != null) {
                     AnimatedContent(count, transitionSpec = {
@@ -217,15 +259,18 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, onDone: (St
                 Text(target.version?.let { "Version $it" }.orEmpty(), Modifier.weight(1f), style = T.small, color = c.muted, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val hint = when {
+                plan.sending != null -> "Uploading, ${(plan.sending * 100).toInt()} %"
                 plan.saving -> "Saving to your store"
-                plan.lists == null || plan.asking && d.id == null -> "One moment"
+                clash != null || wrong -> "It needs another package name"
+                plan.lists == null || plan.asking && d.was == null -> "One moment"
                 d.source != null && count == 0 -> "Turn on at least one $word"
-                else -> if (d.id == null) "Add and build" else "Save and build"
+                else -> if (d.id == null) "Add and build" else if (d.rebuilds) "Save and build" else "Save"
             }
             Pill(hint, p::save, Modifier.fillMaxWidth(), icon = if (ready && !plan.saving) R.drawable.ic_sprout else null, big = true, enabled = ready && !plan.saving)
         }
-        plan.saved?.let { id -> Planted(d.title, d.id != null, companion?.name.takeIf { d.companion }) { onDone(id) } }
+        plan.saved?.let { s -> Planted(d.title, d.id != null, s) { onDone(s.id) } }
     }
+    custom?.let { o -> Own(o, d.tool, { p.own(it); custom = null }, if (o.id.isEmpty()) null else ({ p.dropOwn(o); custom = null })) { custom = null } }
     options?.let { o -> Options(o, d.chosen[o.name], { k, v -> p.option(o, k, v) }) { options = null } }
 }
 
@@ -251,17 +296,9 @@ private fun Tool(name: String, text: String, icon: Int, on: Boolean, onClick: ()
     }
 }
 
-@Composable
-private fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
-    val c = C
-    val back by animateColorAsState(if (on) c.olive else c.container, label = "back")
-    val round by animateFloatAsState(if (on) 13f else 22f, spring(.5f, 400f), label = "round")
-    Text(text, Modifier.clip(RoundedCornerShape(round.dp)).background(back).toggleable(on, role = Role.RadioButton) { onClick() }.padding(horizontal = 16.dp, vertical = 10.dp), style = T.strong, color = if (on) c.onOlive else c.text2)
-}
-
 /** A switch that buds: closed it is a ring, on it fills and puts out two leaves. */
 @Composable
-private fun Bud(on: Boolean, color: Color = C.olive) {
+fun Bud(on: Boolean, color: Color = C.olive) {
     val c = C
     val p by animateFloatAsState(if (on) 1f else 0f, spring(.42f, 260f), label = "bud")
     Canvas(Modifier.size(36.dp)) {
@@ -271,8 +308,10 @@ private fun Bud(on: Boolean, color: Color = C.olive) {
         if (p > .15f) {
             val front = if (c.dark) c.bg else Color(0xFFFFFAF0)
             val foot = Offset(center.x, center.y + 5.5.dp.toPx())
-            leaf(foot, 11.dp.toPx() * p, -112f, front)
-            leaf(foot, 9.dp.toPx() * ((p - .15f) / .85f), -34f, front)
+            // two leaves on a short stem, like the logo
+            drawLine(front, foot, Offset(foot.x, foot.y - 5.dp.toPx() * p), 1.7.dp.toPx(), StrokeCap.Round)
+            leaf(Offset(foot.x, foot.y - 2.dp.toPx() * p), 9.5.dp.toPx() * p, -142f, front)
+            leaf(Offset(foot.x, foot.y - 4.dp.toPx() * p), 9.5.dp.toPx() * ((p - .15f) / .85f), -30f, front)
         }
     }
 }
@@ -300,10 +339,58 @@ private fun LazyItemScope.PatchRow(p: Patch, options: JsonObject?, onToggle: (Pa
     }
 }
 
+/** Another package name that is still free */
+private fun otherPackage(d: Draft, ui: Ui): String {
+    val base = "${d.pkg}.${d.rename.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.take(12).let { if (it.isEmpty() || it[0].isDigit()) "mod" else it }}"
+    val taken = ui.items.map { it.pkg }.toSet()
+    return generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base$it" }.first { it !in taken }
+}
+
 @Composable
-private fun Version(d: Draft, picked: String?, supported: List<String>?, asking: Boolean, pin: (String?) -> Unit, rename: (String) -> Unit, modifier: Modifier) {
+private fun LazyItemScope.OwnRow(o: CustomPatch, onToggle: (Boolean) -> Unit, onEdit: () -> Unit) {
     val c = C
-    var open by rememberSaveable { mutableStateOf(false) }
+    val back by animateColorAsState(if (o.enabled) c.surface else c.surface.copy(alpha = .45f), label = "back")
+    Row(
+        Modifier.animateItem().padding(horizontal = 16.dp, vertical = 3.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(back).toggleable(o.enabled, role = Role.Switch, onValueChange = onToggle).padding(start = 10.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
+        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+    ) {
+        Bud(o.enabled)
+        Column(Modifier.weight(1f)) {
+            Text(o.name, style = T.strong, color = c.ink)
+            Text(o.description?.ifBlank { null } ?: o.url.removePrefix("https://"), style = T.small, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        RoundButton(R.drawable.ic_edit, "Change ${o.name}", onEdit, back = Color.Transparent)
+    }
+}
+
+/** A patch or module of the user's own. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Own(o: CustomPatch, tool: String, onSave: (CustomPatch) -> Unit, onDelete: (() -> Unit)?, onClose: () -> Unit) {
+    val c = C
+    val module = tool == "lspatch"
+    var name by remember { mutableStateOf(o.name) }
+    var text by remember { mutableStateOf(o.description.orEmpty()) }
+    var url by remember { mutableStateOf(o.url) }
+    ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(true), containerColor = c.bg) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
+            Text(if (module) "Your own module" else "Your own patch", style = T.section, color = c.ink)
+            Field(name, { name = it }, if (module) "Name" else "Its exact name, like in the patch file", R.drawable.ic_extension, sentences = true)
+            if (!module) Field(text, { text = it }, "What it does", R.drawable.ic_edit, sentences = true)
+            Field(url, { url = it.trim() }, if (module) "https://github.com/owner/module" else "https://github.com/owner/patches", R.drawable.ic_link)
+            Text(if (module) "A repository with releases, or the address of an APK." else "A repository with releases, or the address of a ${if (tool == "morphe") ".mpp" else ".rvp"} file.", Modifier.padding(horizontal = 6.dp), style = T.small, color = c.muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Pill("Save", { onSave(o.copy(id = o.id.ifEmpty { "c${System.currentTimeMillis().toString(36)}" }, name = name.trim(), description = text.trim().ifEmpty { null }, url = url)) }, enabled = name.isNotBlank() && url.startsWith("https://"))
+                if (onDelete != null) Pill("Delete", onDelete, tone = Tone.WARN, icon = R.drawable.ic_delete)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Version(d: Draft, picked: String?, supported: List<String>?, asking: Boolean, pin: (String?) -> Unit, rename: (String) -> Unit, repackage: (String) -> Unit, suggest: () -> Unit, wrong: Boolean, modifier: Modifier) {
+    val c = C
+    var open by rememberSaveable { mutableStateOf(d.copy) }
     val turn by animateFloatAsState(if (open) 180f else 0f, spring(.6f, 300f), label = "turn")
     Card(modifier.padding(horizontal = 16.dp, vertical = 5.dp).animateContentSize(spring(.85f, 320f))) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { open = !open }.padding(4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -316,12 +403,17 @@ private fun Version(d: Draft, picked: String?, supported: List<String>?, asking:
                     asking -> "Looking for versions"
                     else -> "Always the newest"
                 }
-                Text(if (d.rename.isBlank() || d.rename == d.name) what else "$what, called ${d.rename}", style = T.small, color = c.muted)
+                Text(listOfNotNull(what, d.rename.takeIf { it.isNotBlank() && it != d.name }?.let { "called $it" }, "own package".takeIf { d.newPkg.isNotBlank() && d.newPkg != d.pkg }).joinToString(", "), style = T.small, color = c.muted)
             }
             Icon(painterResource(R.drawable.ic_more), null, Modifier.size(22.dp).graphicsLayer { rotationZ = turn }, c.muted)
         }
         if (open) Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
-            Field(d.rename, rename, "Called ${d.name}", R.drawable.ic_sprout, back = c.container, clear = true)
+            Field(d.rename, rename, "Called ${d.name}", R.drawable.ic_sprout, back = c.container, clear = true, sentences = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Field(d.newPkg, repackage, d.pkg, R.drawable.ic_layers, Modifier.weight(1f), back = c.container, clear = true)
+                if (d.newPkg.isBlank()) RoundButton(R.drawable.ic_stars, "Suggest another package", suggest, back = c.amberC)
+            }
+            Text(if (wrong) "A package name looks like com.example.app." else "With another package name the app fits next to the original one. Some apps notice that and stop working.", style = T.small, color = if (wrong) c.error else c.muted)
             val all = remember(supported, d.info, d.pin) { newestFirst((if (d.info?.versions != null && supported != null) supported.filter { it in d.info.versions }.ifEmpty { supported } else supported ?: d.info?.versions.orEmpty()) + listOfNotNull(d.pin)).take(20) }
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 Chip("Newest", d.pin == null) { pin(null) }
@@ -377,7 +469,7 @@ private fun Options(p: Patch, set: JsonObject?, onSet: (Option, JsonElement?) ->
 
 /** The page is flooded from the button on, and the plant comes up. */
 @Composable
-private fun Planted(name: String, changed: Boolean, companion: String?, onDone: () -> Unit) {
+private fun Planted(name: String, changed: Boolean, saved: Saved, onDone: () -> Unit) {
     val c = C
     val flood = remember { Animatable(0f) }
     val grow = remember { Animatable(0f) }
@@ -399,7 +491,7 @@ private fun Planted(name: String, changed: Boolean, companion: String?, onDone: 
         Column(Modifier.padding(32.dp).graphicsLayer { alpha = (flood.value * 2 - .4f).coerceIn(0f, 1f); translationY = (1 - flood.value) * 60.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally) {
             Sprout({ grow.value }, Modifier.size(180.dp))
             Text(if (changed) "$name is changed" else "$name is planted", Modifier.padding(top = 18.dp), style = T.title.copy(textAlign = TextAlign.Center), color = c.onOliveC)
-            Text(if (companion != null) "GitHub is building it now, and $companion with it." else "GitHub is building it now.", Modifier.padding(top = 8.dp), color = c.onOliveC, textAlign = TextAlign.Center)
+            Text(if (!saved.building) "Your store shows it in a few minutes." else if (saved.companion != null) "GitHub is building it now, and ${saved.companion} with it." else "GitHub is building it now.", Modifier.padding(top = 8.dp), color = c.onOliveC, textAlign = TextAlign.Center)
         }
     }
 }

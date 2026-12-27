@@ -31,7 +31,6 @@ import kotlinx.coroutines.withContext
 import pw.digga.relevance.data.GitHub
 import pw.digga.relevance.data.Prefs
 import pw.digga.relevance.data.Problem
-import pw.digga.relevance.data.Release
 import pw.digga.relevance.data.cleanFingerprint
 import pw.digga.relevance.data.finalPackage
 import pw.digga.relevance.data.open

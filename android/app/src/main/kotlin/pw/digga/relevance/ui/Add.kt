@@ -1,5 +1,7 @@
 package pw.digga.relevance.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -30,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -50,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -63,6 +67,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,13 +77,21 @@ import coil3.compose.SubcomposeAsyncImage
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pw.digga.relevance.AppModel
 import pw.digga.relevance.PlanUi
 import pw.digga.relevance.R
 import pw.digga.relevance.Ui
+import pw.digga.relevance.data.GitHub
 import pw.digga.relevance.data.Patchable
+import pw.digga.relevance.data.Recipe
+import pw.digga.relevance.data.find
 import pw.digga.relevance.data.originFrom
+import pw.digga.relevance.data.recipeFrom
+import pw.digga.relevance.data.set
+import pw.digga.relevance.install.item
+import pw.digga.relevance.install.items
 import pw.digga.relevance.install.whole
 
 /** The key of the button on the first page that opens up into this one */
@@ -88,7 +102,7 @@ fun toolIcon(source: String): Int = when (source) { "morphe" -> R.drawable.tool_
 
 /** Step one: which app? The ones on the phone come first, because those are the ones people use. */
 @Composable
-fun Add(ui: Ui, plan: PlanUi, model: AppModel, list: LazyListState, onBack: () -> Unit, onPicked: () -> Unit, onApp: (String) -> Unit) {
+fun Add(ui: Ui, plan: PlanUi, model: AppModel, list: LazyListState, onBack: () -> Unit, onPicked: () -> Unit, onApp: (String) -> Unit, onRecipe: (Recipe) -> Unit) {
     val c = C
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -100,6 +114,8 @@ fun Add(ui: Ui, plan: PlanUi, model: AppModel, list: LazyListState, onBack: () -
     // people who search want the best match, so that is not split up
     val here = remember(found) { if (words.isEmpty()) found.filter { it.installed } else emptyList() }
     val rest = remember(found) { if (words.isEmpty()) found.filter { !it.installed } else found.sortedByDescending { it.name.lowercase().startsWith(words) } }
+    val recipe = remember(query) { recipeFrom(query) }
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) model.plan.file(it, ready = onPicked) }
     val origin = remember(query) { originFrom(query)?.takeIf { o -> o.type != "apkpure" || found.none { it.pkg.lowercase() == words } } }
     val pick: (Patchable) -> Unit = { p ->
         focus.clearFocus()
@@ -124,15 +140,26 @@ fun Add(ui: Ui, plan: PlanUi, model: AppModel, list: LazyListState, onBack: () -
             return@Column
         }
         LazyColumn(Modifier.fillMaxSize().imePadding(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp)) {
-            if (origin != null || plan.findProblem != null) item("link") {
+            if (recipe != null) item("recipe") {
+                Card(Modifier.animateItem().padding(vertical = 6.dp), c.oliveC, { focus.clearFocus(); onRecipe(recipe) }) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PickIcon(recipe.packageName, recipe.name, null, null, 50.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text("Use the recipe for ${recipe.customize.name ?: recipe.name}", style = T.name, color = c.onOliveC)
+                            Text("${recipe.patches.size + recipe.customPatches.size} patches, chosen by the person who shared it", style = T.small, color = c.onOliveC)
+                        }
+                    }
+                }
+            }
+            if (recipe == null && (origin != null || plan.findProblem != null || plan.finding != null)) item("link") {
                 Column(Modifier.animateItem().padding(vertical = 6.dp)) {
-                    Card(back = c.plumC, onClick = if (origin != null && plan.finding == null) ({ focus.clearFocus(); model.plan.find(origin, onPicked) }) else null) {
+                    Card(back = c.plumC, onClick = if (origin != null && plan.finding == null) ({ focus.clearFocus(); model.plan.find(origin, ready = onPicked) }) else null) {
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                             Icon(painterResource(R.drawable.ic_open), null, Modifier.size(24.dp), c.plum)
                             Column(Modifier.weight(1f)) {
                                 val where = when (origin?.type) { "apkpure" -> "APKPure"; "fdroid" -> "F-Droid"; "github" -> "GitHub"; else -> "this link" }
-                                Text(if (origin == null) "That didn't work" else "Get it from $where", style = T.name, color = c.plum)
-                                AnimatedContent(plan.finding?.substringBefore(',') ?: plan.findProblem ?: origin!!.url.removePrefix("https://"), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "find") {
+                                Text(if (origin != null) "Get it from $where" else if (plan.finding != null) "An app from this phone" else "That didn't work", style = T.name, color = c.plum)
+                                AnimatedContent(plan.finding?.substringBefore(',') ?: plan.findProblem ?: origin?.url?.removePrefix("https://").orEmpty(), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "find") {
                                     Text(if (plan.finding != null && plan.finding.startsWith(it)) plan.finding else it, style = T.small, color = c.plum, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -140,6 +167,14 @@ fun Add(ui: Ui, plan: PlanUi, model: AppModel, list: LazyListState, onBack: () -
                         AnimatedVisibility(plan.finding != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Vine(Regex("(\\d+) %").find(plan.finding.orEmpty())?.groupValues?.get(1)?.toFloat()?.div(100), Modifier.fillMaxWidth().padding(top = 8.dp).height(28.dp), c.plum, c.terra, c.plum.copy(alpha = .18f))
                         }
+                    }
+                }
+            }
+            if (words.isEmpty()) item("file") {
+                Card(Modifier.animateItem().padding(vertical = 6.dp), onClick = { file.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(50.dp).clip(RoundedCornerShape(14.dp)).background(c.amberC), Alignment.Center) { Icon(painterResource(R.drawable.ic_upload), null, Modifier.size(24.dp), c.onAmberC) }
+                        Column { Text("An APK file", style = T.name, color = c.ink); Text("From this phone", style = T.small, color = c.muted) }
                     }
                 }
             }
@@ -153,7 +188,8 @@ fun Add(ui: Ui, plan: PlanUi, model: AppModel, list: LazyListState, onBack: () -
                         Text("Gathering the patches", Modifier.padding(top = 12.dp), color = c.muted)
                     }
                 }
-                found.isEmpty() && origin == null -> item("none") {
+                found.isEmpty() && (origin != null || recipe != null) -> {}
+                found.isEmpty() -> item("none") {
                     Column(Modifier.animateItem().fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Image(painterResource(R.drawable.art_empty), null, Modifier.size(200.dp))
                         Text("Nobody has made a patch for that", style = T.section, color = c.ink)
@@ -219,13 +255,13 @@ fun PickIcon(pkg: String, name: String, url: String?, file: ByteArray?, size: Dp
 }
 
 @Composable
-fun Field(value: String, set: (String) -> Unit, hint: String, @DrawableRes icon: Int, modifier: Modifier = Modifier, clear: Boolean = false, back: Color = C.surface, number: Boolean = false, lines: Int = 1) {
+fun Field(value: String, set: (String) -> Unit, hint: String, @DrawableRes icon: Int, modifier: Modifier = Modifier, clear: Boolean = false, back: Color = C.surface, number: Boolean = false, lines: Int = 1, sentences: Boolean = false, secret: Boolean = false) {
     val c = C
     val focus = LocalFocusManager.current
     BasicTextField(
         value, set, modifier.fillMaxWidth().semantics { contentDescription = hint }, textStyle = T.body.copy(fontSize = 16.sp, color = c.text), singleLine = lines == 1, maxLines = lines, cursorBrush = SolidColor(c.olive),
-        keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = if (number) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Text, imeAction = if (lines == 1) ImeAction.Done else ImeAction.Default),
-        keyboardActions = KeyboardActions { focus.clearFocus() },
+        keyboardOptions = KeyboardOptions(if (sentences) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, autoCorrectEnabled = sentences, keyboardType = if (secret) androidx.compose.ui.text.input.KeyboardType.Password else if (number) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Text, imeAction = if (lines == 1) ImeAction.Done else ImeAction.Default),
+        keyboardActions = KeyboardActions { focus.clearFocus() }, visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
     ) { inner ->
         Row(Modifier.clip(RoundedCornerShape(26.dp)).background(back).height(if (lines == 1) 54.dp else 110.dp).padding(start = 18.dp, end = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Icon(painterResource(icon), null, Modifier.size(21.dp), c.muted)

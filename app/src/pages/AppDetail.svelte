@@ -11,7 +11,7 @@
   import { data, session, gh, appState, appStatus, displayName, displayPackage, startBuild, checkUpdates, saveConfig, publishSite, sourceFor, refresh } from '$lib/store.svelte';
   import { sourceLabel, sourceAutoUpdates } from '$shared/sources';
   import { missingCompanion, companionApp } from '$shared/companions';
-  import { formatBytes, encodeRecipe, recipeFromApp } from '$shared/logic';
+  import { formatBytes, encodeRecipe, recipeFromApp, isReleaseOf } from '$shared/logic';
   import { ripple, toast, errorToast, timeAgo, duration, copy, scrollArea } from '$lib/ui.svelte';
 
   const id = router.route.params.id;
@@ -121,10 +121,11 @@
       // leave right away; release cleanup and the site refresh continue in the background
       navigate('/apps', { replace: true, back: true });
       toast('App removed — your store and F-Droid repo update in a few minutes', 'success');
+      const others = (data.config?.apps || []).map((a) => a.id);
       (async () => {
         if (delReleases) {
           const rels: any[] = await gh().req(`/repos/${session.repo}/releases?per_page=100`, { etag: false });
-          for (const r of rels.filter((r) => r.tag_name.startsWith(`${id}-`) || r.tag_name.startsWith(`source-${id}-`))) {
+          for (const r of rels.filter((r) => isReleaseOf(r.tag_name, id, others))) {
             await gh().req(`/repos/${session.repo}/releases/${r.id}`, { method: 'DELETE' });
             await gh().req(`/repos/${session.repo}/git/refs/tags/${encodeURIComponent(r.tag_name)}`, { method: 'DELETE' }).catch(() => {});
           }

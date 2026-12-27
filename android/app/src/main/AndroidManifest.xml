@@ -34,6 +34,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="relevance" android:host="auth" />
                 <data android:scheme="relevance" android:host="store" />
+                <data android:scheme="relevance" android:host="recipe" />
+            </intent-filter>
+            <!-- a shared recipe -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="relevance.digga.pw" android:path="/recipe" />
             </intent-filter>
         </activity>
         <receiver android:name=".install.InstallReceiver" android:exported="false" />

@@ -32,6 +32,11 @@ class Prefs(private val context: Context) {
         get() = p.getBoolean("notify", true)
         set(v) = p.edit().putBoolean("notify", v).apply()
 
+    /** null follows the phone */
+    var dark: Boolean?
+        get() = if (p.contains("dark")) p.getBoolean("dark", false) else null
+        set(v) = p.edit().apply { if (v == null) remove("dark") else putBoolean("dark", v) }.apply()
+
     /** What the user was told about already */
     var told: Set<String>
         get() = p.getStringSet("told", emptySet())!!.toSet()

@@ -1,6 +1,5 @@
 package pw.digga.relevance.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -59,8 +58,8 @@ object T {
 }
 
 @Composable
-fun Look(content: @Composable () -> Unit) {
-    val p = if (isSystemInDarkTheme()) Dark else Light
+fun Look(dark: Boolean, content: @Composable () -> Unit) {
+    val p = if (dark) Dark else Light
     val scheme = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(
         primary = p.olive, onPrimary = p.onOlive, background = p.bg, surface = p.surface, onSurface = p.text, onBackground = p.text, error = p.error, outline = p.outline,
         surfaceVariant = p.container, onSurfaceVariant = p.text2, surfaceContainerHighest = p.high, surfaceContainerHigh = p.surface,

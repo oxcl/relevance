@@ -52,6 +52,12 @@ export function wouldDowngrade(st: AppState, target: string | null | undefined, 
 export const downgradeText = (name: string, target: string, st: AppState, tool: string) =>
   `The newest ${name} that ${tool} supports and the source offers is now ${target}, older than the ${st.current!.version} you have. Android doesn't install an older version over a newer one, so your last build stays. Updates resume by themselves once a newer version fits. To move to ${target} now, press Rebuild and uninstall the app before installing it.`;
 
+/** Tags are "app-version-hash", and "source-app-version" for uploads. "maps" must not take those of "maps-2" along. */
+export function isReleaseOf(tag: string, app: string, others: string[]): boolean {
+  const t = tag.replace(/^source-/, '');
+  return t.startsWith(`${app}-`) && !others.some((o) => o.startsWith(`${app}-`) && t.startsWith(`${o}-`));
+}
+
 /** What a build attempt depends on; a failed one is only worth repeating when this changes. */
 export const attemptKey = (target: string | null | undefined, available: string[] | null, patchVersion: string | undefined, hash: string) =>
   [target ?? '', available && target ? available.includes(target) : '', patchVersion ?? '', hash].join('|');

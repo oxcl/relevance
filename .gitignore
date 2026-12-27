@@ -6,6 +6,7 @@ dist/
 app/src/generated/
 *.log
 app/public/relevance-mcp.mjs
+app/public/relevance-engine.mjs
 /work/
 android/.gradle/
 android/.kotlin/
