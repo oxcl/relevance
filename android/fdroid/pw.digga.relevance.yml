@@ -13,7 +13,8 @@ AutoName: Relevance
 
 RepoType: git
 Repo: https://github.com/oxcl/relevance.git
-Binaries: https://github.com/oxcl/relevance/releases/download/android-v%v/relevance-fdroid.apk
+Binaries: 
+  https://github.com/oxcl/relevance/releases/download/android-v%v/relevance-fdroid.apk
 
 Builds:
   - versionName: 1.2.0
