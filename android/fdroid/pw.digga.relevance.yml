@@ -4,6 +4,7 @@ AntiFeatures:
 Categories:
   - App Store & Updater
 License: GPL-3.0-only
+AuthorName: oxcl
 WebSite: https://relevance.digga.pw
 SourceCode: https://github.com/oxcl/relevance
 IssueTracker: https://github.com/oxcl/relevance/issues
@@ -17,7 +18,7 @@ Binaries: https://github.com/oxcl/relevance/releases/download/android-v%v/releva
 Builds:
   - versionName: 1.2.0
     versionCode: 10200
-    commit: android-v1.2.0
+    commit: efc2e8f199137ae559d7a38d68fa36f5ff8324e7
     subdir: android/app
     gradle:
       - fdroid
