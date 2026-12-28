@@ -223,7 +223,7 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
                 Column(Modifier.animateItem().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), Arrangement.spacedBy(12.dp)) {
                     if (patches.size > 8) Field(query, { query = it }, "Search ${patches.size + universal.size} ${if (d.tool == "lspatch") "modules" else "patches"}", R.drawable.ic_search, clear = true)
                     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                        val best = patches.filter { it.recommended }.map { it.name }.toSet()
+                        val best = together(patches.filter { it.recommended }, d.pkg).map { it.name }.toSet()
                         if (best.isNotEmpty()) Chip("Recommended", d.chosen.keys == best, p::recommended)
                         Chip("All", every.all { it in d.chosen }) { p.all(patches) }
                         Chip("None", d.chosen.isEmpty(), p::none)

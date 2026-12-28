@@ -303,6 +303,10 @@ test("APKPure's files: the developer's key first, then 64-bit, then whole APKs",
   const cert = usualCert(listing);
   expect(rankVariants(same.map((v, i) => ({ ...v, abis: abis[i] })), cert).map((v) => v.size)).toEqual([170753572, 133588610, 110954045]);
   expect(rankVariants(same.slice(0, 2).map((v, i) => ({ ...v, cert, abis: abis[i] })), cert)[0].size).toBe(133588610);
+  // the one for 64-bit phones whose code isn't packed away, or the one the patches were made with
+  const files = [['1', ['armeabi-v7a'], 36], ['2', ['arm64-v8a'], 2], ['3', ['arm64-v8a'], 36], ['4', ['arm64-v8a'], 36]].map(([versionCode, abis, dex]) => ({ ...same[0], versionCode, abis, dex })) as any[];
+  expect(rankVariants(files, same[0].cert)[0].versionCode).toBe('3');
+  expect(rankVariants(files, same[0].cert, 4)[0].versionCode).toBe('4');
   expect(abisOf(['config.arm64_v8a.apk', 'com.a.b.apk', 'config.en.apk'])).toEqual(['arm64-v8a']);
   expect(abisOf(['lib/x86_64/a.so', 'lib/arm64-v8a/a.so', 'classes.dex'])).toEqual(['x86_64', 'arm64-v8a']);
 });
