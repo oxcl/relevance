@@ -24,6 +24,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import pw.digga.relevance.R
 import pw.digga.relevance.data.bundleTool
+import pw.digga.relevance.data.mainSource
 import pw.digga.relevance.data.App
 import pw.digga.relevance.data.BUILTIN
 import pw.digga.relevance.data.CustomPatch
@@ -138,7 +139,7 @@ class Plan(private val context: Application, private val model: AppModel) {
         (lists.orEmpty().map { (s, i) -> s to i.patches.count { it.fits(d.pkg) } } +
             // a list that isn't here yet, for example one that came with a recipe
             listOfNotNull(d.source?.takeIf { s -> lists != null && lists.none { it.first.id == s.id } }?.to(d.chosen.size)))
-            .filter { (s, n) -> n > 0 || s.id == d.source?.id || s.builtin && s.tool != "lspatch" }
+            .filter { (s, n) -> n > 0 || s.id == d.source?.id || s.tool != "lspatch" && s.id == mainSource(s.tool)?.id }
             .sortedByDescending { (s, n) -> if (s.tool == "lspatch") 0 else n }
 
     private fun recommended(d: Draft, s: PatchSource?, lists: List<Pair<PatchSource, PatchIndex>>?): Map<String, JsonObject> =
@@ -351,7 +352,9 @@ class Plan(private val context: Application, private val model: AppModel) {
     fun own(p: CustomPatch) = draft { d -> d.copy(own = if (d.own.any { it.id == p.id }) d.own.map { if (it.id == p.id) p else it } else d.own + p) }
     /** An app is built with one tool. A patch file for the other one takes the app there. */
     fun switchFor(p: CustomPatch) {
-        val s = BUILTIN.find { it.tool == bundleTool(p.url) } ?: return
+        val d = ui.value.draft ?: return
+        // of the lists for that tool, the one that knows the app best
+        val s = choices(d).firstOrNull { it.first.tool == bundleTool(p.url) }?.first ?: return
         own(p)
         source(s)
     }

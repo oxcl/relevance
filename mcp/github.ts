@@ -44,8 +44,8 @@ export async function appOrPackage(id: string): Promise<AppConfig> {
 
 /** Newest version at the source that the community patches for this app support too, so both can be combined. */
 async function communityVersion(app: AppConfig): Promise<string | null> {
-  for (const id of ['morphe', 'revanced']) {
-    const src = BUILTIN_SOURCES.find((s) => s.id === id)!;
+  const lists = BUILTIN_SOURCES.filter((s) => s.tool !== 'lspatch').sort((a, b) => Number(b.id === app.patchSourceId) - Number(a.id === app.patchSourceId));
+  for (const src of lists) {
     const index = await loadIndex(src);
     const supported = specificPatches(index, app.packageName).flatMap((p) => versionsFor(p, app.packageName) || []);
     if (!supported.length) continue;

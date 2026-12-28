@@ -3,17 +3,14 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { PatchDef, PatchIndex, PatchSource, PatchToolId, PatchOptionDef } from '../shared/types';
 import { bundleTool } from '../shared/logic';
+import { BUILTIN_SOURCES } from '../shared/lists';
 import { fromPatchesList } from '../shared/patchlist';
 export { fromPatchesList };
 import { download, ghApi, info, latestReleaseAsset, log, REPO, run, WORK } from './util';
 
 export const INDEX_BASE = 'https://raw.githubusercontent.com/oxcl/relevance/index';
 
-export const BUILTIN_SOURCES: PatchSource[] = [
-  { id: 'revanced', tool: 'revanced', name: 'ReVanced', url: 'https://gitlab.com/ReVanced/revanced-patches', builtin: true },
-  { id: 'morphe', tool: 'morphe', name: 'Morphe', url: 'https://github.com/MorpheApp/morphe-patches', builtin: true },
-  { id: 'lsposed', tool: 'lspatch', name: 'LSPosed module repository', url: 'https://modules.lsposed.org', builtin: true },
-];
+export { BUILTIN_SOURCES };
 
 const BUNDLE_EXT: Record<string, RegExp> = {
   revanced: /\.(rvp|jar)$/i,

@@ -8,9 +8,9 @@
   import Dialog from '$c/Dialog.svelte';
   import StepNav from '$c/StepNav.svelte';
   import { draft } from '$lib/draft.svelte';
-  import { loadIndex, sourceFor, data } from '$lib/store.svelte';
-  import { bundleTool, patchesForPackage, pickTarget, findPatch, sortVersionsDesc, versionsFor, isRecommended, renamedPatch, replacesIcon } from '$shared/logic';
-  import type { PatchDef, PatchOptionDef, CustomPatch } from '$shared/types';
+  import { loadIndex, patchSources, sourceFor, data } from '$lib/store.svelte';
+  import { specificPatches, bundleTool, patchesForPackage, pickTarget, findPatch, sortVersionsDesc, versionsFor, isRecommended, renamedPatch, replacesIcon } from '$shared/logic';
+  import type { PatchSource, PatchDef, PatchOptionDef, CustomPatch } from '$shared/types';
   import { ripple, scrollArea } from '$lib/ui.svelte';
   import { navigate, router } from '$lib/router.svelte';
 
@@ -98,7 +98,9 @@
     const t = otherTool(url);
     if (!t) return;
     app.tool = t;
-    app.patchSourceId = t;
+    const lists = patchSources().filter((s) => s.tool === t);
+    const known = (s: PatchSource) => specificPatches(data.indexes[s.id] ?? null, pkg).length;
+    app.patchSourceId = lists.sort((a, b) => known(b) - known(a))[0].id;
     app.patches = [];
     app.customPatches = app.customPatches.filter((c) => bundleTool(c.url) === t);
     app.pin = null;

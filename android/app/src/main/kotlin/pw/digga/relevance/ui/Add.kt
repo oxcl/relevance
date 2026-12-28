@@ -105,7 +105,7 @@ import pw.digga.relevance.install.whole
 const val ADD = "add"
 
 @DrawableRes
-fun toolIcon(source: String): Int = when (source) { "morphe" -> R.drawable.tool_morphe; "revanced" -> R.drawable.tool_revanced; "lsposed", "lspatch" -> R.drawable.tool_lspatch; else -> R.drawable.ic_extension }
+fun toolIcon(source: String): Int = when (source) { "morphe" -> R.drawable.tool_morphe; "revanced" -> R.drawable.tool_revanced; "lsposed", "lspatch" -> R.drawable.tool_lspatch; else -> if (pw.digga.relevance.data.BUILTIN.any { it.id == source }) R.drawable.tool_morphe else R.drawable.ic_extension }
 
 /** Step one: which app? The ones on the phone come first, because those are the ones people use. */
 @Composable

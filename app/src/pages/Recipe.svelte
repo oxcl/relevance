@@ -3,7 +3,7 @@
   import Icon from '$c/Icon.svelte';
   import { decodeRecipe } from '$shared/logic';
   import { draft, resetDraft } from '$lib/draft.svelte';
-  import { session, signInUrl, data, saveConfig } from '$lib/store.svelte';
+  import { BUILTIN_SOURCES, session, signInUrl, data, saveConfig } from '$lib/store.svelte';
   import { navigate } from '$lib/router.svelte';
   import { freshEdit } from '$lib/iconRender';
   import { ripple, errorToast } from '$lib/ui.svelte';
@@ -20,7 +20,9 @@
     try {
       // make sure a custom patch source from the recipe exists
       let patchSourceId: string | undefined;
-      if (recipe.patchSource && !['ReVanced', 'Morphe', 'LSPosed modules', 'LSPosed module repository'].includes(recipe.patchSource.name)) {
+      const known = BUILTIN_SOURCES.find((s) => s.url === recipe.patchSource?.url && s.tool === recipe.tool);
+      if (known) patchSourceId = known.id;
+      else if (recipe.patchSource && !['ReVanced', 'Morphe', 'LSPosed modules', 'LSPosed module repository'].includes(recipe.patchSource.name)) {
         const existing = data.config?.patchSources.find((s) => s.url === recipe.patchSource!.url);
         patchSourceId = existing?.id;
         if (!existing) {

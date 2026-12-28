@@ -69,6 +69,8 @@ export interface PatchSource {
   /** github / gitlab repo URL, or direct bundle URL */
   url: string;
   builtin?: boolean;
+  /** The apps a built-in list is for */
+  about?: string;
 }
 
 export interface SelectedPatch {
@@ -276,4 +278,4 @@ export interface StepDef {
   subtitle: string;
 }
 
-export const ENGINE_VERSION = '1.6.5';
+export const ENGINE_VERSION = '1.7.0';

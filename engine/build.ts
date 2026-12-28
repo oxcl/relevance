@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
+import { sourceOf } from '../shared/lists';
 import type { AppConfig, AppState, PatchIndex, PatchSource, RelevanceConfig, ReleaseEntry } from '../shared/types';
 import { attemptKey, configHash, downgradeText, findPatch, missingText, needsRebuild, nextVersionCode, pickTarget, sortVersionsDesc, wouldDowngrade, type TargetResult } from '../shared/logic';
 import { getDownload, resolveSource } from '../shared/sources';
@@ -180,12 +181,7 @@ export function getApp(cfg: RelevanceConfig, id: string): AppConfig {
 
 export function patchSourceFor(cfg: RelevanceConfig, app: AppConfig): PatchSource | null {
   if (app.tool === 'none') return null;
-  const all = [...BUILTIN_SOURCES, ...(cfg.patchSources || [])];
-  return (
-    all.find((s) => s.id === app.patchSourceId && s.tool === app.tool) ||
-    all.find((s) => s.builtin && s.tool === app.tool) ||
-    null
-  );
+  return sourceOf([...BUILTIN_SOURCES, ...(cfg.patchSources || [])], app.tool, app.patchSourceId) || null;
 }
 
 function buildTools(): string {

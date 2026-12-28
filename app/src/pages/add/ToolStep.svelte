@@ -8,8 +8,9 @@
   import ToolLogo from '$c/ToolLogo.svelte';
   import { draft } from '$lib/draft.svelte';
   import { loadIndex, patchSources, data } from '$lib/store.svelte';
+  import { madeBy, mainSource } from '$shared/lists';
   import { bundleTool, specificPatches, newestSupported, versionsFor } from '$shared/logic';
-  import type { PatchToolId, ToolId, PatchDef } from '$shared/types';
+  import type { PatchToolId, ToolId, PatchDef, PatchSource } from '$shared/types';
   import { ripple } from '$lib/ui.svelte';
 
   let { go }: { go: (d: number) => void } = $props();
@@ -28,13 +29,22 @@
   let dialogTool = $state<PatchToolId | null>(null);
   let dialogOpen = $state(false);
 
-  const sourcesOf = (t: string) => patchSources().filter((s) => s.tool === t);
+  const count = (s: PatchSource) => specificPatches(data.indexes[s.id] ?? null, pkg).length;
+  /** The official list, the ones that know this app, and the user's own */
+  const sourcesOf = (t: string) => patchSources().filter((s) => s.tool === t && (!s.builtin || s.id === mainSource(t)?.id || s.id === chosenSource[t] || count(s) > 0));
+  const by = (t: string) => { const s = patchSources().find((x) => x.id === chosenSource[t]); return s && madeBy(s); };
   onMount(async () => {
     for (const t of ['revanced', 'morphe', 'lspatch']) {
-      const list = sourcesOf(t);
-      chosenSource[t] = d.app.tool === t && d.app.patchSourceId ? d.app.patchSourceId : list[0]?.id;
+      chosenSource[t] = d.app.tool === t && d.app.patchSourceId ? d.app.patchSourceId : mainSource(t)!.id;
     }
     await Promise.all(patchSources().map((s) => loadIndex(s)));
+    // the list that knows the most about this app is the first choice
+    for (const t of ['revanced', 'morphe', 'lspatch']) {
+      if (d.app.tool === t && (d.app.patchSourceId || d.editing)) continue;
+      const best = sourcesOf(t).sort((a, b) => count(b) - count(a))[0];
+      if (best && count(best) > count(mainSource(t)!)) chosenSource[t] = best.id;
+      if (d.app.tool === t) d.app.patchSourceId = chosenSource[t];
+    }
     loading = false;
   });
 
@@ -89,8 +99,9 @@
       {:else}
         {#if sourcesOf(t.id).length > 1}
           <select class="select src" bind:value={chosenSource[t.id]} onclick={(e) => e.stopPropagation()} onchange={() => on && pick(t.id)}>
-            {#each sourcesOf(t.id) as s}<option value={s.id}>{s.name}</option>{/each}
+            {#each sourcesOf(t.id) as s}<option value={s.id}>{s.name}{loading ? '' : ` (${count(s)})`}</option>{/each}
           </select>
+          {#if by(t.id)}<div class="muted small">Made by {by(t.id)}</div>{/if}
         {/if}
         {#if loading}
           <span class="skel" style="height:30px;width:70%"></span>

@@ -1,0 +1,51 @@
+name: Try the patch lists
+
+# Does every built-in list still work on the app it is best known for? Nothing is published.
+on:
+  push:
+    paths: ['shared/lists.ts', 'scripts/try-list.ts', '.github/workflows/try-lists.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: try-lists-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    if: github.ref != 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    name: ${{ matrix.list }} · ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { list: piko, app: com.twitter.android, own: 'Feed filter=https://github.com/oxcl/relevance/releases/download/x-feed-filter-1/feed-filter-1.mpp' }
+          - { list: piko, app: com.instagram.android }
+          - { list: rvx, app: com.google.android.youtube }
+          - { list: patcheddit, app: com.rubenmayayo.reddit }
+          - { list: hushfacebook, app: com.facebook.katana }
+          - { list: hushmessenger, app: com.facebook.orca }
+          - { list: hushfeed, app: com.zhiliaoapp.musically }
+          - { list: hushtelegram, app: org.telegram.messenger }
+          - { list: spicetify, app: com.spotify.music }
+          - { list: gboard, app: com.google.android.inputmethod.latin }
+          - { list: google-photos, app: com.google.android.apps.photos }
+          - { list: bearinmindcat, app: com.waze }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LIST: ${{ matrix.list }}
+          APP: ${{ matrix.app }}
+          OWN: ${{ matrix.own }}
+        run: bun scripts/try-list.ts "$LIST" "$APP" ${OWN:+"$OWN"}

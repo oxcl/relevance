@@ -7,6 +7,7 @@
   import ToolLogo from '$c/ToolLogo.svelte';
   import { data, patchSources, loadIndex, saveConfig, checkUpdates } from '$lib/store.svelte';
   import type { PatchToolId, PatchSource } from '$shared/types';
+  import { madeBy, mainSource } from '$shared/lists';
   import { slugify } from '$shared/logic';
   import { ripple, toast, errorToast, timeAgo } from '$lib/ui.svelte';
 
@@ -16,7 +17,7 @@
   const sources = $derived(patchSources());
   onMount(() => sources.forEach((s) => loadIndex(s)));
   const toolLabel = { revanced: 'ReVanced', morphe: 'Morphe', lspatch: 'LSPatch' };
-  const usedBy = (s: PatchSource) => (data.config?.apps || []).filter((a) => a.tool === s.tool && (a.patchSourceId === s.id || (!a.patchSourceId && s.builtin)));
+  const usedBy = (s: PatchSource) => (data.config?.apps || []).filter((a) => a.tool === s.tool && (a.patchSourceId === s.id || (!a.patchSourceId && mainSource(s.tool)?.id === s.id)));
 
   async function add() {
     busy = true;
@@ -63,7 +64,7 @@
         <ToolLogo tool={s.tool} size={48} />
         <div class="grow">
           <h3 class="title">{s.name}</h3>
-          <span class="muted small">{toolLabel[s.tool]}{s.builtin ? ' · built in' : ' · custom'}</span>
+          <span class="muted small">{s.about || toolLabel[s.tool]}{madeBy(s) ? ` · by ${madeBy(s)}` : ''}{s.builtin ? '' : ' · custom'}</span>
         </div>
         {#if !s.builtin}<button class="icon-btn" aria-label="Remove" onclick={() => remove(s)}><Icon name="delete" /></button>{/if}
       </div>
@@ -91,6 +92,7 @@
   <ul>
     <li><b>ReVanced</b> and <b>Morphe</b> patch bundles are applied with their official CLIs. Custom repositories can be GitHub or GitLab projects publishing .rvp/.mpp files in releases.</li>
     <li><b>LSPatch</b> embeds Xposed modules into the APK so they work without root. Modules come from the LSPosed module repository or any GitHub repository with APK releases.</li>
+    <li>The lists with a name behind “by” are made by people who have nothing to do with Relevance, ReVanced or Morphe. Patches change what an app does, so use the ones you trust.</li>
     <li>Each app uses exactly one tool. Relevance picks the newest app version all selected patches support.</li>
   </ul>
 </section>

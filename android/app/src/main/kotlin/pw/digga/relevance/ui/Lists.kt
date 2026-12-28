@@ -64,13 +64,14 @@ fun Lists(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
         if (plan.listProblem != null) Notice("Some lists couldn't be loaded", plan.listProblem, Modifier, c.errorC, c.error, R.drawable.ic_error) { Pill("Try again", model.plan::load, Modifier.padding(top = 8.dp), Tone.QUIET) }
         for (s in BUILTIN + own) androidx.compose.runtime.key(s.id) {
             val index = plan.index(s)
-            val used = ui.items.filter { it.app.tool == s.tool && (it.app.patchSourceId == s.id || it.app.patchSourceId == null && s.builtin) }
+            val used = ui.items.filter { it.app.tool == s.tool && (it.app.patchSourceId == s.id || it.app.patchSourceId == null && s.id == pw.digga.relevance.data.mainSource(s.tool)?.id) }
             Card {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     val icon = toolIcon(if (s.builtin) s.id else s.tool)
                     Image(painterResource(icon), null, Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)))
                     Column(Modifier.weight(1f)) {
                         Text(s.name, style = T.name, color = c.ink)
+                        listOfNotNull(s.about.ifEmpty { null }, s.by?.let { "by $it" }).joinToString(", ").let { if (it.isNotEmpty()) Text(it, style = T.small, color = c.text2) }
                         Text(
                             when {
                                 index != null -> listOf("${index.patches.size} ${if (s.tool == "lspatch") "modules" else "patches"}", index.version.ifBlank { "" }.let { if (it.isEmpty()) "" else "version $it" }, ago(index.fetchedAt)).filter { it.isNotEmpty() }.joinToString(", ")

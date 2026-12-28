@@ -4,15 +4,12 @@ import type { AppConfig, AppState, PatchIndex, PatchSource, RelevanceConfig } fr
 import { ENGINE_VERSION } from '$shared/types';
 import { compareVersions } from '$shared/logic';
 import { BUILD_WORKFLOW, PUBLISH_WORKFLOW, updateWorkflow } from '$shared/templates';
+import { BUILTIN_SOURCES, sourceOf } from '$shared/lists';
 import { fromPatchesList } from '$shared/patchlist';
 import { GitHubProvider } from './github';
 import type { FileChange, ProviderUser, RepoSummary, WorkflowRun } from './provider';
 
-export const BUILTIN_SOURCES: PatchSource[] = [
-  { id: 'revanced', tool: 'revanced', name: 'ReVanced', url: 'https://gitlab.com/ReVanced/revanced-patches', builtin: true },
-  { id: 'morphe', tool: 'morphe', name: 'Morphe', url: 'https://github.com/MorpheApp/morphe-patches', builtin: true },
-  { id: 'lsposed', tool: 'lspatch', name: 'LSPosed modules', url: 'https://modules.lsposed.org', builtin: true },
-];
+export { BUILTIN_SOURCES };
 const INDEX_BASE = 'https://raw.githubusercontent.com/oxcl/relevance/index';
 
 export const session = $state<{
@@ -419,8 +416,7 @@ export function loadIndex(src: PatchSource): Promise<PatchIndex | null> {
 }
 
 export function sourceFor(tool: string, id?: string): PatchSource | undefined {
-  const all = patchSources();
-  return all.find((s) => s.id === id && s.tool === tool) || all.find((s) => s.builtin && s.tool === tool);
+  return sourceOf(patchSources(), tool, id);
 }
 
 export function displayName(app: AppConfig) {

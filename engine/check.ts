@@ -4,7 +4,7 @@ import { attemptKey, configHash, downgradeText, findPatch, missingText, wouldDow
 import { resolveSource, sourceAutoUpdates, getDownload } from '../shared/sources';
 import { chooseTarget, patchSourceFor, sourceDownload, sourceVersions } from './build';
 import { notify, resolveIssues } from './notify';
-import { BUILTIN_SOURCES, indexSource, loadIndex } from './patches';
+import { BUILTIN_SOURCES, INDEX_BASE, indexSource, loadIndex } from './patches';
 import { env, ghApi, info, loadConfig, loadState, log, ok, putFile, REPO, shortErr, updateState, warn } from './util';
 
 export async function indexCustomSources() {
@@ -33,6 +33,9 @@ export async function indexBuiltin(outDir: string) {
       ok(`${src.name}: ${idx.patches.length} entries (${idx.version})`);
     } catch (e) {
       warn(`Could not index ${src.name}: ${shortErr(e)}`);
+      // the index branch is replaced as a whole: the last good list is better than none
+      const old = await fetch(`${INDEX_BASE}/${src.id}.json`).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+      if (old) writeFileSync(`${outDir}/${src.id}.json`, old);
     }
   }
 }

@@ -7,6 +7,7 @@
   import { router } from '$lib/router.svelte';
   import { loadStore, storeIcon, storeImage, safeHtml, isOwn, type StoreData } from '$lib/publicStore';
   import { BUILTIN_SOURCES, displayName } from '$lib/store.svelte';
+  import { sourceOf } from '$shared/lists';
   import { encodeRecipe, formatBytes, heldBackText, recipeFromApp } from '$shared/logic';
   import { fdroidUrlFor, finalPackage, releaseUrl, storePath, webUrl } from '$shared/store';
   import { copy, ripple } from '$lib/ui.svelte';
@@ -37,7 +38,7 @@
   const recipe = $derived.by(() => {
     if (!entry || !store) return '';
     const { app } = entry;
-    const ps = [...BUILTIN_SOURCES, ...(store.config.patchSources || [])].find((s) => s.id === app.patchSourceId || (s.builtin && s.tool === app.tool));
+    const ps = sourceOf([...BUILTIN_SOURCES, ...(store.config.patchSources || [])], app.tool, app.patchSourceId);
     return encodeRecipe(recipeFromApp(app, ps && { tool: ps.tool, name: ps.name, url: ps.url }));
   });
   $effect(() => {

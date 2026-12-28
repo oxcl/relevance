@@ -68,12 +68,30 @@ data class Option(
 }
 
 /** Where patches come from: one of the built-in lists, or one the user added. */
-@Serializable data class PatchSource(val id: String, val tool: String, val name: String = id, val builtin: Boolean = false, val url: String = "")
+@Serializable data class PatchSource(val id: String, val tool: String, val name: String = id, val builtin: Boolean = false, val url: String = "", @kotlinx.serialization.Transient val about: String = "") {
+    /** Who makes it, when it isn't the official list of a tool */
+    val by get() = if (mainSource(tool)?.id == id) null else Regex("^https://(?:github|gitlab)\\.com/([^/]+)").find(url)?.groupValues?.get(1)
+}
+
+/** The official list of a tool: the one an app without a choice uses */
+fun mainSource(tool: String) = BUILTIN.find { it.tool == tool }
 
 val BUILTIN = listOf(
     PatchSource("morphe", "morphe", "Morphe", true, "https://github.com/MorpheApp/morphe-patches"),
     PatchSource("revanced", "revanced", "ReVanced", true, "https://gitlab.com/ReVanced/revanced-patches"),
     PatchSource("lsposed", "lspatch", "LSPatch", true, "https://modules.lsposed.org"),
+    // made by others; why these ones: shared/lists.ts
+    PatchSource("piko", "morphe", "Piko", true, "https://github.com/crimera/piko", "X and Instagram"),
+    PatchSource("rvx", "morphe", "RVX", true, "https://github.com/anddea/revanced-patches", "YouTube and YouTube Music"),
+    PatchSource("patcheddit", "morphe", "Patcheddit", true, "https://github.com/wchill/patcheddit", "Boost, Sync and other Reddit apps"),
+    PatchSource("hushfacebook", "morphe", "Hushfacebook", true, "https://github.com/SysAdminDoc/hushfacebook", "Facebook"),
+    PatchSource("hushmessenger", "morphe", "Hushmessenger", true, "https://github.com/SysAdminDoc/hushmessenger", "Messenger"),
+    PatchSource("hushfeed", "morphe", "Hushfeed", true, "https://github.com/SysAdminDoc/hushfeed", "TikTok"),
+    PatchSource("hushtelegram", "morphe", "HushTelegram", true, "https://github.com/SysAdminDoc/hushtelegram", "Telegram"),
+    PatchSource("spicetify", "morphe", "Spicetify", true, "https://github.com/spicetify/morphe-patches", "Spotify"),
+    PatchSource("gboard", "morphe", "Gboard patches", true, "https://github.com/jasonwu1994/gboard-patches", "Gboard"),
+    PatchSource("google-photos", "morphe", "Google Photos patches", true, "https://github.com/akash-sriram/morphe-google-photos", "Google Photos"),
+    PatchSource("bearinmindcat", "morphe", "BearInMindCat", true, "https://github.com/BearInMindCat/morphe-patches", "Google Maps, Waze, Gmail and Samsung apps"),
 )
 
 /** An app that at least one patch was made for. */
@@ -552,8 +570,9 @@ fun recipeFrom(link: String): Recipe? = Regex("(?:/|://)recipe/?(?:\\?[^#]*)?#([
 fun draftOf(r: Recipe, sources: List<PatchSource>): Draft {
     val from = r.patchSource
     val source = if (r.tool == "none") null
-    else if (from == null || BUILTIN.any { it.url == from.url || it.name == from.name }) BUILTIN.find { it.tool == r.tool }
-    else sources.find { it.url == from.url } ?: PatchSource("recipe-${System.currentTimeMillis().toString(36)}", from.tool, from.name, url = from.url)
+    else if (from == null) mainSource(r.tool)
+    else BUILTIN.find { it.tool == r.tool && (it.url == from.url || it.name == from.name) }
+        ?: sources.find { it.url == from.url } ?: PatchSource("recipe-${System.currentTimeMillis().toString(36)}", from.tool, from.name, url = from.url)
     return Draft(
         pkg = r.packageName, name = r.name, rename = r.customize.name.orEmpty(), newPkg = r.customize.packageName.orEmpty(),
         origin = Origin(r.source.type, r.source.url, r.source.assetPattern, r.source.prerelease, r.source.uploadedVersion), source = source,

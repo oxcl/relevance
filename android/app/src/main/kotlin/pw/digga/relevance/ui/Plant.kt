@@ -176,6 +176,9 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
             if (d.source != null && !d.source.builtin && ui.snapshot?.config?.patchSources.orEmpty().none { it.id == d.source.id }) item("newlist") {
                 Notice("${d.source.name} is added to your patch lists", "The patches come from ${d.source.url.removePrefix("https://")}. Only use it if you trust the people behind it.", side().animateItem(), c.plumC, c.plum, R.drawable.ic_extension)
             }
+            if (d.source?.builtin == true && d.source.by != null) item("by") {
+                Text("${d.source.name} is made by ${d.source.by}, not by Relevance or ${toolName(d.tool)}. Its patches run inside ${d.name}.", Modifier.animateItem().padding(horizontal = 22.dp, vertical = 6.dp), style = T.small, color = c.muted)
+            }
             plan.sourceProblem?.let { e ->
                 item("source") { Notice("The app can't be downloaded", e, side().animateItem(), c.errorC, c.error, R.drawable.ic_error) { Pill("Try again", p::retry, Modifier.padding(top = 8.dp), Tone.QUIET) } }
             }

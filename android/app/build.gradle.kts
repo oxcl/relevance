@@ -16,8 +16,8 @@ android {
         targetSdk = 36
         // 1.2.3 is 10203; the app compares release tags the same way, and a test checks that both fit together.
         // Both are written out because F-Droid reads them from here.
-        versionName = "1.3.1"
-        versionCode = 10301
+        versionName = "1.4.0"
+        versionCode = 10400
     }
     // "github" is the download from relevance.digga.pw and updates itself. "fdroid" leaves that to F-Droid,
     // asks before it installs anything, and has no logos of other projects.
