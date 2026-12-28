@@ -38,7 +38,7 @@ data class Patch(
     fun fits(pkg: String) = packages.orEmpty().any { it.packageName == pkg }
 
     /** App versions the patch supports, null when it takes any */
-    fun versions(pkg: String): List<String>? = if (universal) null else packages!!.find { it.packageName == pkg }.let { c -> if (c == null) emptyList() else c.versions?.ifEmpty { null } }
+    fun versions(pkg: String): List<String>? = if (universal) null else packages!!.filter { it.packageName == pkg }.let { mine -> if (mine.all { !it.versions.isNullOrEmpty() }) mine.flatMap { it.versions!! }.distinct() else null }
 }
 
 @Serializable data class Compat(val packageName: String, val name: String? = null, val versions: List<String>? = null)
@@ -83,12 +83,11 @@ val BUILTIN = listOf(
     // made by others; why these ones: shared/lists.ts
     PatchSource("piko", "morphe", "Piko", true, "https://github.com/crimera/piko", "X and Instagram"),
     PatchSource("rvx", "morphe", "RVX", true, "https://github.com/anddea/revanced-patches", "YouTube and YouTube Music"),
-    PatchSource("patcheddit", "morphe", "Patcheddit", true, "https://github.com/wchill/patcheddit", "Boost, Sync and other Reddit apps"),
+    PatchSource("patcheddit", "morphe", "Patcheddit", true, "https://github.com/wchill/patcheddit", "Sync, rif and other Reddit apps"),
     PatchSource("hushfacebook", "morphe", "Hushfacebook", true, "https://github.com/SysAdminDoc/hushfacebook", "Facebook"),
     PatchSource("hushmessenger", "morphe", "Hushmessenger", true, "https://github.com/SysAdminDoc/hushmessenger", "Messenger"),
     PatchSource("hushfeed", "morphe", "Hushfeed", true, "https://github.com/SysAdminDoc/hushfeed", "TikTok"),
     PatchSource("hushtelegram", "morphe", "HushTelegram", true, "https://github.com/SysAdminDoc/hushtelegram", "Telegram"),
-    PatchSource("spicetify", "morphe", "Spicetify", true, "https://github.com/spicetify/morphe-patches", "Spotify"),
     PatchSource("gboard", "morphe", "Gboard patches", true, "https://github.com/jasonwu1994/gboard-patches", "Gboard"),
     PatchSource("google-photos", "morphe", "Google Photos patches", true, "https://github.com/akash-sriram/morphe-google-photos", "Google Photos"),
     PatchSource("bearinmindcat", "morphe", "BearInMindCat", true, "https://github.com/BearInMindCat/morphe-patches", "Google Maps, Waze, Gmail and Samsung apps"),
@@ -148,6 +147,16 @@ fun newestFirst(v: Collection<String>): List<String> = v.distinct().sortedWith {
 /** These paint over the icon, so they aren't chosen for the user. */
 private const val BRANDING = "Custom branding"
 val Patch.recommended get() = default && name != BRANDING
+
+/** Of patches without a version in common, those for the newest version that many fit. Same as in shared/logic.ts. */
+fun together(patches: List<Patch>, pkg: String): List<Patch> {
+    val known = patches.map { it to it.versions(pkg) }
+    val n = known.flatMap { it.second.orEmpty() }.groupingBy { it }.eachCount()
+    val most = n.values.maxOrNull() ?: 0
+    if (most == known.count { it.second != null }) return patches
+    val best = newestFirst(n.keys).first { n.getValue(it) * 2 >= most }
+    return known.filter { (_, v) -> v == null || best in v }.map { it.first }
+}
 
 /** Names are only unique per app, and sometimes only their capitals change. */
 fun PatchIndex.find(name: String, pkg: String): Patch? {

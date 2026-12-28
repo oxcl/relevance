@@ -98,6 +98,7 @@ import pw.digga.relevance.PlanUi
 import pw.digga.relevance.R
 import pw.digga.relevance.Saved
 import pw.digga.relevance.Ui
+import pw.digga.relevance.data.together
 import pw.digga.relevance.data.toolName
 import pw.digga.relevance.data.bundleTool
 import pw.digga.relevance.data.Change
@@ -134,6 +135,7 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
     var more by rememberSaveable { mutableStateOf(false) }
     var custom by remember { mutableStateOf<CustomPatch?>(null) }
     var options by remember { mutableStateOf<Patch?>(null) }
+    val every = remember(patches, d.pkg) { together(patches, d.pkg).map { it.name } }
     val shown = remember(patches, query) { patches.filter { it.has(query) } }
     val others = remember(universal, query) { universal.filter { it.has(query) } }
     val count = d.count
@@ -223,7 +225,7 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
                     Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                         val best = patches.filter { it.recommended }.map { it.name }.toSet()
                         if (best.isNotEmpty()) Chip("Recommended", d.chosen.keys == best, p::recommended)
-                        Chip("All", d.chosen.size >= patches.size && patches.all { it.name in d.chosen }) { p.all(patches) }
+                        Chip("All", every.all { it in d.chosen }) { p.all(patches) }
                         Chip("None", d.chosen.isEmpty(), p::none)
                     }
                 }

@@ -275,6 +275,18 @@ test("APKPure's web page doesn't shorten the list of versions", async () => {
   expect(s.versions).toContain('425.0.0.47.61');
 }, 20000);
 
+test('two sets of patches for one app', async () => {
+  const { together, versionsFor } = await import('../shared/logic');
+  const mk = (name: string, ...sets: string[][]) => ({ name, packages: sets.map((versions) => ({ packageName: 'x', versions })) });
+  const old = ['1.0'], now = ['2.0', '2.1'];
+  const both = mk('both', old, now);
+  expect(versionsFor(both as any, 'x')).toEqual(['1.0', '2.0', '2.1']);
+  const names = (l: any[]) => together(l, 'x').map((p) => p.name);
+  expect(names([mk('a', old), mk('b', old), mk('c', old), both, mk('d', now)])).toEqual(['both', 'd']);
+  expect(names([mk('a', old), mk('b', old), mk('c', old), mk('e', old), mk('f', old), mk('d', now)])).toEqual(['a', 'b', 'c', 'e', 'f']);
+  expect(names([mk('c', now), both])).toEqual(['c', 'both']);
+});
+
 test('a patch file for the other tool', async () => {
   const { resolveBundle } = await import('../engine/patches');
   const url = 'https://github.com/oxcl/relevance/releases/download/x-feed-filter-1/feed-filter-1.mpp';

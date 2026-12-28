@@ -9,7 +9,7 @@
   import StepNav from '$c/StepNav.svelte';
   import { draft } from '$lib/draft.svelte';
   import { loadIndex, patchSources, sourceFor, data } from '$lib/store.svelte';
-  import { specificPatches, bundleTool, patchesForPackage, pickTarget, findPatch, sortVersionsDesc, versionsFor, isRecommended, renamedPatch, replacesIcon } from '$shared/logic';
+  import { together, specificPatches, bundleTool, patchesForPackage, pickTarget, findPatch, sortVersionsDesc, versionsFor, isRecommended, renamedPatch, replacesIcon } from '$shared/logic';
   import type { PatchSource, PatchDef, PatchOptionDef, CustomPatch } from '$shared/types';
   import { ripple, scrollArea } from '$lib/ui.svelte';
   import { navigate, router } from '$lib/router.svelte';
@@ -36,7 +36,7 @@
     // the tool changed only the capitals of a name
     for (const p of app.patches) p.name = findPatch(index, p.name, pkg)?.name ?? p.name;
     if (!app.patches.length && !d.editing && !(d as any).defaultsApplied && !isModules) {
-      app.patches = specific.filter(isRecommended).map((p) => ({ name: p.name }));
+      app.patches = together(specific.filter(isRecommended), pkg).map((p) => ({ name: p.name }));
     }
     (d as any).defaultsApplied = true;
   });
@@ -112,16 +112,17 @@
     customOpen = true;
   }
   const visibleSpecific = $derived(specific.filter(match));
-  const recommended = $derived(specific.filter(isRecommended));
+  const recommended = $derived(together(specific.filter(isRecommended), pkg));
   function applyRecommended() {
     app.patches = recommended.map((p) => ({ name: p.name, options: selected(p.name)?.options }));
   }
+  const every = $derived(isModules ? specific : together(specific, pkg));
   const selMode = $derived.by(() => {
     const names = new Set(app.patches.map((p) => p.name));
     const same = (list: PatchDef[]) => list.length === names.size && list.every((p) => names.has(p.name));
     if (!names.size) return 'none';
     if (!isModules && same(recommended)) return 'recommended';
-    if (same(specific)) return 'all';
+    if (same(every)) return 'all';
     return 'custom';
   });
   const missing = $derived(index && !isModules ? app.patches.filter((p) => !all.some((d) => d.name === p.name)) : []);
@@ -142,7 +143,7 @@
       <input class="input" placeholder="Search {isModules ? 'modules' : 'patches'}…" bind:value={query} />
       {#if specific.length}
         <div class="quick" role="group" aria-label="Quick selection">
-          <button class:on={selMode === 'all'} onclick={() => (app.patches = specific.map((p) => ({ name: p.name, options: selected(p.name)?.options })))}>All</button>
+          <button class:on={selMode === 'all'} onclick={() => (app.patches = every.map((p) => ({ name: p.name, options: selected(p.name)?.options })))}>All</button>
           {#if !isModules}<button class:on={selMode === 'recommended'} onclick={applyRecommended}>Recommended</button>{/if}
           <button class:on={selMode === 'none'} onclick={() => (app.patches = [])}>None</button>
         </div>

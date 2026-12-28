@@ -6,7 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { sourceOf } from '../shared/lists';
 import type { AppConfig, AppState, PatchIndex, PatchSource, RelevanceConfig, ReleaseEntry } from '../shared/types';
-import { attemptKey, configHash, downgradeText, findPatch, missingText, needsRebuild, nextVersionCode, pickTarget, sortVersionsDesc, wouldDowngrade, type TargetResult } from '../shared/logic';
+import { attemptKey, configHash, downgradeText, findPatch, missingText, needsRebuild, nextVersionCode, pickTarget, sortVersionsDesc, versionsFor, wouldDowngrade, type TargetResult } from '../shared/logic';
 import { getDownload, resolveSource } from '../shared/sources';
 import {
   BUILTIN_SOURCES,
@@ -92,6 +92,10 @@ export async function sourceDownload(app: AppConfig, version: string | null): Pr
   return dl;
 }
 
+function codeFor(index: PatchIndex | null, app: AppConfig, version: string): number | undefined {
+  for (const s of app.patches) for (const c of findPatch(index, s.name, app.packageName)?.packages || []) if (c.packageName === app.packageName && c.codes?.[version]) return c.codes[version];
+}
+
 function expectedSignatures(index: PatchIndex | null, pkg: string): string[] | undefined {
   const sigs = new Set<string>();
   for (const p of index?.patches || []) for (const c of p.packages || []) if (c.packageName === pkg) for (const s of c.signatures || []) sigs.add(s);
@@ -164,6 +168,8 @@ export interface Plan {
   /** original signing certificates published by the patch maintainers for this app */
   expectedSignatures?: string[];
   expectedFrom?: string;
+  /** the file of this version that the patches were made with, when they say so */
+  versionCode?: number;
   skip?: boolean;
   rebuild: boolean;
   trigger: 'manual' | 'schedule' | 'config';
@@ -261,6 +267,7 @@ export async function plan(appId: string, opts: { force: boolean; trigger: Plan[
     patchVersion: index?.version,
     bundleUrl: index?.bundleUrl,
     expectedSignatures: expectedSignatures(index, app.packageName),
+    versionCode: version ? codeFor(index, app, version) : undefined,
     expectedFrom: index ? `${index.name} ${index.version}` : undefined,
     skip: Boolean(same && !opts.force),
     rebuild: needsRebuild(app),
@@ -329,7 +336,7 @@ export async function fetchApk(appId: string) {
   const raw = `${WORK}/download.bin`;
   if (p.download.url.startsWith('apkpure:')) {
     const [pkg, ver] = p.download.url.slice(8).split('@');
-    renameSync(await apkpureDownload(pkg, ver), raw);
+    renameSync(await apkpureDownload(pkg, ver, p.versionCode), raw);
   } else {
     info(`Fetching ${app.name} ${p.version ?? ''} from ${new URL(p.download.url).host}`);
     const headers: Record<string, string> = {};
@@ -619,7 +626,14 @@ export async function patch(appId: string) {
     writeJson(`${WORK}/branding.json`, handled);
     const args = ['-jar', cli, 'patch', ...patchArgs(app.tool, bundles), '--exclusive'];
     const wanted = bundles.flatMap((b) => b.patches.map((x) => x.name));
-    if (app.pin) args.push('-f');
+    // Morphe turns down a version it knows when the file has another version code than the one the patches were made with.
+    // Such files mostly differ in screen size or processor, and a patch that really doesn't fit still fails.
+    const listed = app.patches.every((x) => {
+      const def = findPatch(index, x.name, app.packageName);
+      const v = def && versionsFor(def, app.packageName);
+      return !v || (p.version && v.includes(p.version));
+    });
+    if (app.pin || (app.tool === 'morphe' && listed)) args.push('-f');
     // so that the log says about every patch whether it fits, not only about the first that doesn't
     if (app.tool === 'morphe') args.push('--continue-on-error');
     args.push('-o', out, '-t', `${WORK}/tmp`, input);

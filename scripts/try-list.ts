@@ -19,10 +19,10 @@ globalThis.fetch = (async (u: any, o?: any) => {
 
 const { BUILTIN_SOURCES, loadIndex } = await import('../engine/patches');
 const { plan, fetchApk, patch } = await import('../engine/build');
-const { patchesForPackage, isRecommended } = await import('../shared/logic');
+const { patchesForPackage, isRecommended, together } = await import('../shared/logic');
 const src = BUILTIN_SOURCES.find((s) => s.id === list)!;
 const index = await loadIndex(src);
-const patches = patchesForPackage(index, pkg).filter((p) => p.packages?.length && isRecommended(p)).map((p) => ({ name: p.name }));
+const patches = together(patchesForPackage(index, pkg).filter((p) => p.packages?.length && isRecommended(p)), pkg).map((p) => ({ name: p.name }));
 const app = {
   id: 'app', name: pkg, packageName: pkg, tool: src.tool, patchSourceId: src.id, patches, pin: null, enabled: true, customize: {}, listing: {},
   customPatches: own.map((x, i) => ({ id: `c${i}`, name: x.split('=')[0], url: x.slice(x.indexOf('=') + 1), enabled: true })),

@@ -43,11 +43,11 @@ export function abisOf(names: string[]): string[] {
 }
 
 /** Best first: the developer's key, then files for 64-bit phones, then files for every phone, then whole APKs. */
-export function rankVariants(list: (Variant & { abis?: string[] | null })[], usualCert: string) {
+export function rankVariants(list: (Variant & { abis?: string[] | null })[], usualCert: string, code?: number) {
   const score = (v: Variant & { abis?: string[] | null }) => {
     const a = v.abis || [];
     const runs = !a.length || a.includes('arm64-v8a');
-    return [v.cert === usualCert, runs, !a.length || a.includes('armeabi-v7a'), v.type === 'APK'].map(Number);
+    return [v.cert === usualCert, runs, Number(v.versionCode) === code, !a.length || a.includes('armeabi-v7a'), v.type === 'APK'].map(Number);
   };
   return [...list].sort((x, y) => {
     const a = score(x);
@@ -86,11 +86,11 @@ export async function runsOn64Bit(pkg: string, version: string): Promise<boolean
 }
 
 /** Download exactly `version`; returns the path of the APK or XAPK file. */
-export async function apkpureDownload(pkg: string, version: string): Promise<string> {
+export async function apkpureDownload(pkg: string, version: string, code?: number): Promise<string> {
   const listing = await apkpureVariants(pkg);
   const same = await filesOf(pkg, version);
   if (!same.length) throw new Error(`APKPure doesn't offer ${pkg} ${version}`);
-  const [best] = rankVariants(same, usualCert(listing));
+  const [best] = rankVariants(same, usualCert(listing), code);
   const kind = best.abis?.length ? best.abis.join(', ') : best.abis ? 'any processor' : 'unknown processor';
   info(`Downloading ${pkg} ${version} from APKPure (${best.type}, ${kind}${same.length > 1 ? `, best of ${same.length} files` : ''})`);
   if (best.abis?.length && !best.abis.includes('arm64-v8a')) warn(`APKPure only has ${version} for ${best.abis.join(', ')}. Recent phones, which are 64-bit only, can't install it.`);

@@ -26,12 +26,11 @@ jobs:
           - { list: piko, app: com.twitter.android, own: 'Feed filter=https://github.com/oxcl/relevance/releases/download/x-feed-filter-1/feed-filter-1.mpp' }
           - { list: piko, app: com.instagram.android }
           - { list: rvx, app: com.google.android.youtube }
-          - { list: patcheddit, app: com.rubenmayayo.reddit }
+          - { list: patcheddit, app: com.andrewshu.android.reddit }
           - { list: hushfacebook, app: com.facebook.katana }
           - { list: hushmessenger, app: com.facebook.orca }
           - { list: hushfeed, app: com.zhiliaoapp.musically }
           - { list: hushtelegram, app: org.telegram.messenger }
-          - { list: spicetify, app: com.spotify.music }
           - { list: gboard, app: com.google.android.inputmethod.latin }
           - { list: google-photos, app: com.google.android.apps.photos }
           - { list: bearinmindcat, app: com.waze }

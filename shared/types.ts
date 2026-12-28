@@ -33,6 +33,8 @@ export interface PatchCompat {
   name?: string;
   /** null or empty = any version */
   versions: string[] | null;
+  /** The version code the patches were made with, by version: the same version can come in several files */
+  codes?: Record<string, number>;
   /** SHA-256 digests of the original app's signing certificates, when the patch maintainers publish them */
   signatures?: string[];
 }

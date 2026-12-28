@@ -25,6 +25,7 @@ import kotlinx.serialization.json.JsonObject
 import pw.digga.relevance.R
 import pw.digga.relevance.data.bundleTool
 import pw.digga.relevance.data.mainSource
+import pw.digga.relevance.data.together
 import pw.digga.relevance.data.App
 import pw.digga.relevance.data.BUILTIN
 import pw.digga.relevance.data.CustomPatch
@@ -143,7 +144,7 @@ class Plan(private val context: Application, private val model: AppModel) {
             .sortedByDescending { (s, n) -> if (s.tool == "lspatch") 0 else n }
 
     private fun recommended(d: Draft, s: PatchSource?, lists: List<Pair<PatchSource, PatchIndex>>?): Map<String, JsonObject> =
-        lists?.find { it.first.id == s?.id }?.second?.patches.orEmpty().filter { it.fits(d.pkg) && it.recommended }.associate { it.name to (d.chosen[it.name] ?: NONE) }
+        lists?.find { it.first.id == s?.id }?.second?.patches.orEmpty().filter { it.fits(d.pkg) && it.recommended }.let { together(it, d.pkg) }.associate { it.name to (d.chosen[it.name] ?: NONE) }
 
     /** Gives a new draft its first choice, as soon as the lists are here. */
     private fun settle(d: Draft, lists: List<Pair<PatchSource, PatchIndex>>?): Draft {
@@ -335,7 +336,7 @@ class Plan(private val context: Application, private val model: AppModel) {
     /** Null builds the app as it is. */
     fun source(s: PatchSource?) = draft { d -> if (d.source?.id == s?.id) d else d.copy(source = s, own = if (s?.tool == d.tool) d.own else d.own.filter { bundleTool(it.url) == s?.tool }, pin = null, chosen = emptyMap()).let { it.copy(chosen = recommended(it, s, ui.value.lists)) } }
     fun toggle(p: Patch) = draft { d -> d.copy(chosen = if (p.name in d.chosen) d.chosen - p.name else d.chosen + (p.name to NONE)) }
-    fun all(patches: List<Patch>) = draft { d -> d.copy(chosen = d.chosen + patches.associate { it.name to (d.chosen[it.name] ?: NONE) }) }
+    fun all(patches: List<Patch>) = draft { d -> d.copy(chosen = d.chosen - patches.map { it.name }.toSet() + together(patches, d.pkg).associate { it.name to (d.chosen[it.name] ?: NONE) }) }
     fun recommended() = draft { d -> d.copy(chosen = recommended(d, d.source, ui.value.lists)) }
     fun none() = draft { it.copy(chosen = emptyMap()) }
     fun rename(name: String) = draft { it.copy(rename = name.take(60)) }

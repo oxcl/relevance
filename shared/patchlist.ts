@@ -11,6 +11,10 @@ export function fromPatchesList(j: any): PatchDef[] {
           packageName: c.packageName,
           name: c.name || undefined,
           signatures: Array.isArray(c.signatures) && c.signatures.length ? c.signatures.map((x: string) => x.toLowerCase().replace(/[^0-9a-f]/g, '')) : undefined,
+          codes: (() => {
+            const all = (c.targets || []).map((t: any) => [t.version, Number(t.versionCodes?.ARM64_V8A)]).filter((x: any) => x[0] && x[1]);
+            return all.length ? Object.fromEntries(all) : undefined;
+          })(),
           versions: (() => {
             const v: string[] = c.targets
               ? c.targets.filter((t: any) => !t.isExperimental).map((t: any) => t.version).filter(Boolean)

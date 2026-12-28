@@ -130,9 +130,24 @@ export function missingText(index: PatchIndex, missing: string[], pkg: string): 
 
 export function versionsFor(p: PatchDef, pkg: string): string[] | null {
   if (!p.packages || p.packages.length === 0) return null;
-  const c = p.packages.find((c) => c.packageName === pkg);
-  if (!c) return [];
-  return c.versions && c.versions.length ? c.versions : null;
+  // a patch can name an app twice, for an old and a new kind of it
+  const mine = p.packages.filter((c) => c.packageName === pkg);
+  if (!mine.length) return [];
+  return mine.every((c) => c.versions?.length) ? [...new Set(mine.flatMap((c) => c.versions!))] : null;
+}
+
+/**
+ * Some lists have one set of patches for old versions of an app and another for new ones. Of patches without a version in
+ * common, this leaves those for the newest version that at least half as many patches fit as the best one.
+ */
+export function together(patches: PatchDef[], pkg: string): PatchDef[] {
+  const n = new Map<string, number>();
+  const known = patches.map((p) => ({ p, v: versionsFor(p, pkg) }));
+  for (const { v } of known) for (const x of v || []) n.set(x, (n.get(x) || 0) + 1);
+  const most = Math.max(0, ...n.values());
+  if (most === known.filter((k) => k.v).length) return patches;
+  const best = sortVersionsDesc([...n.keys()]).find((x) => n.get(x)! * 2 >= most)!;
+  return known.filter(({ v }) => !v || v.includes(best)).map(({ p }) => p);
 }
 
 /** Newest version that the tool supports for this package at all. */
