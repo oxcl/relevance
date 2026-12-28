@@ -3,7 +3,7 @@ name: Try the patch lists
 # Does every built-in list still work on the app it is best known for? Nothing is published.
 on:
   push:
-    paths: ['shared/lists.ts', 'scripts/try-list.ts', '.github/workflows/try-lists.yml']
+    paths: ['shared/lists.ts', 'shared/patchlist.ts', 'scripts/try-list.ts', 'engine/apkpure.ts', '.github/workflows/try-lists.yml']
   workflow_dispatch:
 
 concurrency:
