@@ -9,6 +9,7 @@
   import StepNav from '$c/StepNav.svelte';
   import { draft } from '$lib/draft.svelte';
   import { loadIndex, patchSources, sourceFor, data } from '$lib/store.svelte';
+  import { mainSource } from '$shared/lists';
   import { together, specificPatches, bundleTool, patchesForPackage, pickTarget, findPatch, sortVersionsDesc, versionsFor, isRecommended, renamedPatch, replacesIcon } from '$shared/logic';
   import type { PatchSource, PatchDef, PatchOptionDef, CustomPatch } from '$shared/types';
   import { ripple, scrollArea } from '$lib/ui.svelte';
@@ -94,29 +95,32 @@
     return t && !isModules && app.tool !== t ? t : null;
   };
   const misfit = $derived(app.customPatches.find((c) => c.enabled && otherTool(c.url)));
-  function switchFor(url: string) {
+  async function switchFor(url: string) {
     const t = otherTool(url);
     if (!t) return;
     app.tool = t;
     const lists = patchSources().filter((s) => s.tool === t);
+    await Promise.all(lists.map((s) => loadIndex(s)));
     const known = (s: PatchSource) => specificPatches(data.indexes[s.id] ?? null, pkg).length;
     app.patchSourceId = lists.sort((a, b) => known(b) - known(a))[0].id;
     app.patches = [];
     app.customPatches = app.customPatches.filter((c) => bundleTool(c.url) === t);
     app.pin = null;
     pinOn = false;
-    loadIndex(src);
+    applyRecommended();
   }
   function editCustom(c?: CustomPatch) {
     customDraft = c ? { ...c } : { id: '', name: '', description: '', url: '', enabled: true };
     customOpen = true;
   }
-  const visibleSpecific = $derived(specific.filter(match));
+  const every = $derived(isModules ? specific : together(specific, pkg));
+  const fits = $derived(new Set(every.map((p) => p.name)));
+  /** Patches for another version of the app than most come last */
+  const visibleSpecific = $derived(specific.filter(match).sort((a, b) => Number(fits.has(b.name)) - Number(fits.has(a.name))));
   const recommended = $derived(together(specific.filter(isRecommended), pkg));
   function applyRecommended() {
     app.patches = recommended.map((p) => ({ name: p.name, options: selected(p.name)?.options }));
   }
-  const every = $derived(isModules ? specific : together(specific, pkg));
   const selMode = $derived.by(() => {
     const names = new Set(app.patches.map((p) => p.name));
     const same = (list: PatchDef[]) => list.length === names.size && list.every((p) => names.has(p.name));
@@ -131,7 +135,7 @@
 </script>
 
 <Hero title={isModules ? 'Choose modules' : 'Choose patches'} art="patches" artWidth={600}>
-    <span class="row"><span class="tag olive">{toolName}{src && !src.builtin ? ` · ${src.name}` : ''}</span>
+    <span class="row"><span class="tag olive">{toolName}{src && src.id !== mainSource(app.tool)?.id ? ` · ${src.name}` : ''}</span>
       <a class="change" href="{base}/tool" data-back><Icon name="swap_horiz" size={18} /> Change tool</a></span>
   <p class="lead">Pick the {isModules ? 'Xposed modules to embed with LSPatch' : 'patches you want to apply to this app'}.</p>
 </Hero>
@@ -183,7 +187,7 @@
         <div class="prow" class:on animate:flip={{ duration: 250 }} style="animation-delay:{Math.min(i, 16) * 30}ms">
           <Switch checked={on} label={p.name} onchange={(v) => toggle(p, v)} />
           <button class="ptext" onclick={() => toggle(p, !on)}>
-            <span class="pn">{p.name}{#if replacesIcon(p.name)}<span class="tag warn-tag">{app.tool === 'morphe' ? 'keeps the original icon unless you pick one' : `replaces the app icon with ${app.tool === 'revanced' ? "ReVanced's" : 'its own'}`}</span>{/if}</span>
+            <span class="pn">{p.name}{#if replacesIcon(p.name)}<span class="tag warn-tag">{app.tool === 'morphe' ? 'keeps the original icon unless you pick one' : `replaces the app icon with ${app.tool === 'revanced' ? "ReVanced's" : 'its own'}`}</span>{/if}{#if !fits.has(p.name)}<span class="tag">only for {sortVersionsDesc(versionsFor(p, pkg) || [])[0]}</span>{/if}</span>
             {#if p.description}<span class="muted small">{p.description}</span>{/if}
           </button>
           {#if p.options?.length}
@@ -373,6 +377,12 @@
     flex: none;
   }
   @media (max-width: 640px) {
+    .search {
+      flex-wrap: wrap;
+    }
+    .search > :global(svg) {
+      top: 14px;
+    }
     .mrow {
       flex-wrap: wrap;
     }
@@ -523,7 +533,7 @@
   }
   @media (max-width: 900px) {
     .layout {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .summary {
       position: relative;

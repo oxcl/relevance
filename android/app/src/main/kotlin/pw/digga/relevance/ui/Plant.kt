@@ -98,6 +98,7 @@ import pw.digga.relevance.PlanUi
 import pw.digga.relevance.R
 import pw.digga.relevance.Saved
 import pw.digga.relevance.Ui
+import pw.digga.relevance.data.newestFirst
 import pw.digga.relevance.data.together
 import pw.digga.relevance.data.toolName
 import pw.digga.relevance.data.bundleTool
@@ -136,7 +137,8 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
     var custom by remember { mutableStateOf<CustomPatch?>(null) }
     var options by remember { mutableStateOf<Patch?>(null) }
     val every = remember(patches, d.pkg) { together(patches, d.pkg).map { it.name } }
-    val shown = remember(patches, query) { patches.filter { it.has(query) } }
+    // patches for another version of the app than most come last, and say so
+    val shown = remember(patches, query) { patches.filter { it.has(query) }.sortedBy { it.name !in every } }
     val others = remember(universal, query) { universal.filter { it.has(query) } }
     val count = d.count
     val clash = remember(ui.items, d.finalPkg) { ui.items.find { it.app.id != d.id && it.pkg == d.finalPkg } }
@@ -178,9 +180,6 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
             if (d.source != null && !d.source.builtin && ui.snapshot?.config?.patchSources.orEmpty().none { it.id == d.source.id }) item("newlist") {
                 Notice("${d.source.name} is added to your patch lists", "The patches come from ${d.source.url.removePrefix("https://")}. Only use it if you trust the people behind it.", side().animateItem(), c.plumC, c.plum, R.drawable.ic_extension)
             }
-            if (d.source?.builtin == true && d.source.by != null) item("by") {
-                Text("${d.source.name} is made by ${d.source.by}, not by Relevance or ${toolName(d.tool)}. Its patches run inside ${d.name}.", Modifier.animateItem().padding(horizontal = 22.dp, vertical = 6.dp), style = T.small, color = c.muted)
-            }
             plan.sourceProblem?.let { e ->
                 item("source") { Notice("The app can't be downloaded", e, side().animateItem(), c.errorC, c.error, R.drawable.ic_error) { Pill("Try again", p::retry, Modifier.padding(top = 8.dp), Tone.QUIET) } }
             }
@@ -193,6 +192,9 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
                     for ((s, n) in choices) Tool(s.name, if (n == 0) "Only your own" else "$n ${if (s.tool == "lspatch") "modules" else "patches"}", toolIcon(s.id), d.source?.id == s.id) { p.source(s) }
                     Tool("Unchanged", "No patches", R.drawable.ic_sprout, d.source == null) { p.source(null) }
                 }
+            }
+            if (d.source?.builtin == true && d.source.by != null) item("by") {
+                Text("${d.source.name} is made by ${d.source.by}, not by Relevance or ${toolName(d.tool)}. Its patches run inside ${d.name}.", Modifier.animateItem().padding(horizontal = 22.dp, vertical = 6.dp), style = T.small, color = c.muted)
             }
             d.own.find { o -> o.enabled && d.tool != "lspatch" && d.tool != "none" && bundleTool(o.url).let { it != null && it != d.tool } }?.let { o ->
                 val tool = toolName(bundleTool(o.url)!!)
@@ -230,7 +232,7 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
                     }
                 }
             }
-            items(shown.size, { "s:${shown[it].name}" }, { "patch" }) { PatchRow(shown[it], d.chosen[shown[it].name], p::toggle) { options = it } }
+            items(shown.size, { "s:${shown[it].name}" }, { "patch" }) { PatchRow(shown[it], d.chosen[shown[it].name], p::toggle, shown[it].versions(d.pkg)?.takeIf { _ -> shown[it].name !in every }?.let { v -> newestFirst(v).first() }) { options = it } }
             if (patches.isNotEmpty() && shown.isEmpty() && others.isEmpty()) item("nothing") { Text("Nothing matches “$query”.", Modifier.animateItem().padding(22.dp), color = c.muted) }
             if (d.source != null) {
                 item("own") {
@@ -335,7 +337,7 @@ fun Bud(on: Boolean, color: Color = C.olive) {
 }
 
 @Composable
-private fun LazyItemScope.PatchRow(p: Patch, options: JsonObject?, onToggle: (Patch) -> Unit, onOptions: (Patch) -> Unit) {
+private fun LazyItemScope.PatchRow(p: Patch, options: JsonObject?, onToggle: (Patch) -> Unit, only: String? = null, onOptions: (Patch) -> Unit) {
     val c = C
     val on = options != null
     val haptic = LocalHapticFeedback.current
@@ -349,6 +351,7 @@ private fun LazyItemScope.PatchRow(p: Patch, options: JsonObject?, onToggle: (Pa
         Bud(on)
         Column(Modifier.weight(1f)) {
             Text(p.name, style = T.strong, color = c.ink)
+            if (only != null) Text("Only for version $only", style = T.small, color = c.terra)
             if (!p.description.isNullOrBlank()) Text(p.description, style = T.small, color = c.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         AnimatedVisibility(on && p.options.isNotEmpty(), enter = scaleIn(spring(.5f, 500f)) + fadeIn(), exit = scaleOut() + fadeOut()) {
