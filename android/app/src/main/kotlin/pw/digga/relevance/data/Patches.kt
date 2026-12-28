@@ -140,6 +140,9 @@ fun PatchIndex.find(name: String, pkg: String): Patch? {
 /** What a patch that is gone is called now, where that is known. */
 fun PatchIndex.renamed(name: String, pkg: String): String? = if (name == "GmsCore support" && find(name, pkg) == null) find("MicroG support", pkg)?.name else null
 
+/** The tool that a link to a patch file is for, when its ending says so. Same as bundleTool in shared/logic.ts. */
+fun bundleTool(url: String): String? = url.substringBefore('?').substringBefore('#').lowercase().let { if (it.endsWith(".mpp")) "morphe" else if (it.endsWith(".rvp")) "revanced" else null }
+
 /** The version a build will take. `clash`: the patches have none in common. */
 data class Target(val version: String?, val supported: List<String>?, val clash: Boolean = false)
 

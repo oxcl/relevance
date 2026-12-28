@@ -266,6 +266,22 @@ test('a failed build: is it the version, and which one next', async () => {
   expect(guessVersion(['3'], undefined, undefined, [{ version: '3', ok: false }])).toBe(null);
 });
 
+test("APKPure's web page doesn't shorten the list of versions", async () => {
+  const html = '<h1>Instagram</h1><div data-dt-version="460.0.0.45.74" data-dt-versioncode="1"></div>';
+  const get: any = (u: any, o: any) => (/apkpure\.(net|com)\/[^/]+\/com\.instagram/.test(String(u)) ? Promise.resolve(new Response(html)) : fetch(u, o));
+  const { resolveSource } = await import('../shared/sources');
+  const s = await resolveSource({ type: 'apkpure', url: 'https://apkpure.com/app/com.instagram.android' }, { fetch: get });
+  expect(s.name).toBe('Instagram');
+  expect(s.versions).toContain('425.0.0.47.61');
+}, 20000);
+
+test('a patch file for the other tool', async () => {
+  const { resolveBundle } = await import('../engine/patches');
+  const url = 'https://github.com/oxcl/relevance/releases/download/x-feed-filter-1/feed-filter-1.mpp';
+  expect(resolveBundle({ tool: 'revanced', url })).rejects.toThrow('feed-filter-1.mpp is a patch for Morphe');
+  expect(await resolveBundle({ tool: 'morphe', url })).toEqual({ url, version: 'feed-filter-1.mpp' });
+});
+
 test("APKPure's files: the developer's key first, then 64-bit, then whole APKs", async () => {
   const { abisOf, parseListing, rankVariants, usualCert } = await import('../engine/apkpure');
   const listing = parseListing(new Uint8Array(readFileSync('tests/fixtures/apkpure-listing.bin')), 'com.google.android.youtube');

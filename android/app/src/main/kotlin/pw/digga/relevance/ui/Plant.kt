@@ -98,6 +98,8 @@ import pw.digga.relevance.PlanUi
 import pw.digga.relevance.R
 import pw.digga.relevance.Saved
 import pw.digga.relevance.Ui
+import pw.digga.relevance.data.toolName
+import pw.digga.relevance.data.bundleTool
 import pw.digga.relevance.data.Change
 import pw.digga.relevance.data.CustomPatch
 import pw.digga.relevance.data.Draft
@@ -183,8 +185,14 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
             }
             if (plan.lists != null) item("tools") {
                 Row(Modifier.animateItem().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(10.dp)) {
-                    for ((s, n) in choices) Tool(s.name, "$n ${if (s.tool == "lspatch") "modules" else "patches"}", toolIcon(s.id), d.source?.id == s.id) { p.source(s) }
+                    for ((s, n) in choices) Tool(s.name, if (n == 0) "Only your own" else "$n ${if (s.tool == "lspatch") "modules" else "patches"}", toolIcon(s.id), d.source?.id == s.id) { p.source(s) }
                     Tool("Unchanged", "No patches", R.drawable.ic_sprout, d.source == null) { p.source(null) }
+                }
+            }
+            d.own.find { o -> o.enabled && d.tool != "lspatch" && d.tool != "none" && bundleTool(o.url).let { it != null && it != d.tool } }?.let { o ->
+                val tool = toolName(bundleTool(o.url)!!)
+                item("tool") {
+                    Notice("${o.name} needs $tool", "It is a patch file for $tool, and an app is built with one tool. The patches from ${toolName(d.tool)} are taken out when you switch.", side().animateItem(), icon = R.drawable.ic_swap) { Pill("Switch to $tool", { p.switchFor(o) }, Modifier.padding(top = 8.dp), Tone.WARN) }
                 }
             }
             if (gone.isNotEmpty()) item("gone") {
@@ -275,7 +283,7 @@ fun Plant(ui: Ui, plan: PlanUi, model: AppModel, onBack: () -> Unit, go: (String
         }
         plan.saved?.let { s -> Planted(d.title, d.id != null, s) { onDone(s.id) } }
     }
-    custom?.let { o -> Own(o, d.tool, { p.own(it); custom = null }, if (o.id.isEmpty()) null else ({ p.dropOwn(o); custom = null })) { custom = null } }
+    custom?.let { o -> Own(o, d.tool, { if (bundleTool(it.url).let { t -> t == null || t == d.tool }) p.own(it) else p.switchFor(it); custom = null }, if (o.id.isEmpty()) null else ({ p.dropOwn(o); custom = null })) { custom = null } }
     options?.let { o -> Options(o, d.chosen[o.name], { k, v -> p.option(o, k, v) }) { options = null } }
 }
 
@@ -384,8 +392,10 @@ private fun Own(o: CustomPatch, tool: String, onSave: (CustomPatch) -> Unit, onD
             if (!module) Field(text, { text = it }, "What it does", R.drawable.ic_edit, sentences = true)
             Field(url, { url = it.trim() }, if (module) "https://github.com/owner/module" else "https://github.com/owner/patches", R.drawable.ic_link)
             Text(if (module) "A repository with releases, or the address of an APK." else "A repository with releases, or the address of a ${if (tool == "morphe") ".mpp" else ".rvp"} file.", Modifier.padding(horizontal = 6.dp), style = T.small, color = c.muted)
+            val other = bundleTool(url)?.takeIf { !module && it != tool }?.let(::toolName)
+            AnimatedVisibility(other != null) { Notice("This is a patch for ${other.orEmpty()}", "An app is built with one tool. The patches from ${toolName(tool)} are taken out when you switch.", icon = R.drawable.ic_swap) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("Save", { onSave(o.copy(id = o.id.ifEmpty { "c${System.currentTimeMillis().toString(36)}" }, name = name.trim(), description = text.trim().ifEmpty { null }, url = url)) }, enabled = name.isNotBlank() && url.startsWith("https://"))
+                Pill(if (other != null) "Switch to $other" else "Save", { onSave(o.copy(id = o.id.ifEmpty { "c${System.currentTimeMillis().toString(36)}" }, name = name.trim(), description = text.trim().ifEmpty { null }, url = url)) }, enabled = name.isNotBlank() && url.startsWith("https://"))
                 if (onDelete != null) Pill("Delete", onDelete, tone = Tone.WARN, icon = R.drawable.ic_delete)
             }
         }

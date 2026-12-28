@@ -2,6 +2,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { PatchDef, PatchIndex, PatchSource, PatchToolId, PatchOptionDef } from '../shared/types';
+import { bundleTool } from '../shared/logic';
 import { fromPatchesList } from '../shared/patchlist';
 export { fromPatchesList };
 import { download, ghApi, info, latestReleaseAsset, log, REPO, run, WORK } from './util';
@@ -25,6 +26,10 @@ export async function resolveBundle(src: { tool: PatchToolId; url: string; id?: 
     const j: any = await (await fetch('https://api.revanced.app/v5/patches')).json();
     return { url: j.download_url, version: j.version, date: j.created_at };
   }
+  const wants = bundleTool(src.url);
+  // Morphe reads .rvp files too
+  if (wants === 'morphe' && src.tool === 'revanced')
+    throw new Error(`${decodeURIComponent(new URL(src.url).pathname.split('/').pop()!)} is a patch for Morphe, but the app is built with ReVanced. Switch the app to Morphe`);
   const ext = BUNDLE_EXT[src.tool] || /\.(rvp|mpp|jar)$/i;
   if (ext.test(new URL(src.url).pathname)) return { url: src.url, version: new URL(src.url).pathname.split('/').pop()! };
   const gh = src.url.match(/github\.com\/([^/]+)\/([^/#?]+)/);

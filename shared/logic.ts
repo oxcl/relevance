@@ -93,6 +93,12 @@ export function specificPatches(index: PatchIndex | null | undefined, pkg: strin
   return index.patches.filter((p) => p.packages?.some((c) => c.packageName === pkg));
 }
 
+/** The tool that a link to a patch file is for, when its ending says so. */
+export function bundleTool(url: string): 'morphe' | 'revanced' | null {
+  const path = url.replace(/[?#].*$/, '');
+  return /\.mpp$/i.test(path) ? 'morphe' : /\.rvp$/i.test(path) ? 'revanced' : null;
+}
+
 /** Patch names are only unique per package, so always look them up with the package. */
 export function findPatch(index: PatchIndex | null | undefined, name: string, pkg: string): PatchDef | undefined {
   if (!index) return undefined;

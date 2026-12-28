@@ -32,6 +32,8 @@
   });
   const guess = $derived(guessVersion(versions, info?.dates, index?.releasedAt, tried));
   const shown = $derived(versions.filter((v) => v.startsWith(find.trim())));
+  /** Never one that the search has hidden */
+  const ready = $derived(picked && shown.includes(picked) ? picked : null);
   const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
   $effect(() => {
@@ -62,9 +64,9 @@
     loading = false;
   }
   async function build() {
-    if (!picked) return;
+    if (!ready) return;
     busy = true;
-    const v = picked;
+    const v = ready;
     try {
       await saveConfig((c) => {
         const a = c.apps.find((x) => x.id === app.id);
@@ -112,10 +114,10 @@
       {:else}<p class="muted">There is no version {find.trim()} to get.</p>{/each}
     </div>
   {/if}
-  {#if picked}<p class="muted small" transition:slide>{displayName(app)} stays on the version you build until you choose another.</p>{/if}
+  {#if ready}<p class="muted small" transition:slide>{displayName(app)} stays on the version you build until you choose another.</p>{/if}
   {#snippet actions()}
     <button class="btn soft" onclick={() => (open = false)}>Cancel</button>
-    <button class="btn" disabled={!picked || busy} onclick={build} use:ripple>{busy ? 'Starting…' : picked ? `Build ${picked}` : 'Pick a version'}</button>
+    <button class="btn" disabled={!ready || busy} onclick={build} use:ripple>{busy ? 'Starting…' : ready ? `Build ${ready}` : 'Pick a version'}</button>
   {/snippet}
 </Dialog>
 

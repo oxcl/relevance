@@ -121,8 +121,10 @@ fun VersionSheet(i: Item, model: AppModel, onClose: () -> Unit, onBuild: () -> U
                     }
                 }
             }
-            AnimatedVisibility(picked != null) { Text("${i.app.title} stays on the version you build until you choose another.", style = T.small, color = c.muted) }
-            Pill(picked?.let { "Build $it" } ?: "Pick a version", { picked?.let { model.build(i, it); onClose(); onBuild() } }, Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp), big = true, enabled = picked != null)
+            // never offer to build a version that the search has hidden
+            val ready = picked?.takeIf { it.startsWith(find.trim()) }
+            AnimatedVisibility(ready != null) { Text("${i.app.title} stays on the version you build until you choose another.", style = T.small, color = c.muted) }
+            Pill(ready?.let { "Build $it" } ?: "Pick a version", { ready?.let { model.build(i, it); onClose(); onBuild() } }, Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp), big = true, enabled = ready != null)
         }
     }
 }

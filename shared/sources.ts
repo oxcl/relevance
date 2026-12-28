@@ -239,8 +239,13 @@ export async function resolveSource(src: AppSource, ctx: Ctx): Promise<SourceInf
       const description = ld?.description || (descHtml ? decodeHtml(descHtml.replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '')).trim() : undefined);
       let versions: string[] | null = null;
       try {
-        versions = sortVersionsDesc(Object.keys(await apkpureCodes(ctx, src.url)));
+        // the web page shows only some of the versions; the build engine takes them from here too
+        versions = regularVersions([...new Set((await apkpureVariants(pkg, (u, i) => ctx.fetch(u, i))).map((v) => v.version))]);
       } catch {}
+      if (!versions?.length)
+        try {
+          versions = sortVersionsDesc(Object.keys(await apkpureCodes(ctx, src.url)));
+        } catch {}
       return {
         packageName: pkg,
         name,

@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import pw.digga.relevance.R
+import pw.digga.relevance.data.bundleTool
 import pw.digga.relevance.data.App
 import pw.digga.relevance.data.BUILTIN
 import pw.digga.relevance.data.CustomPatch
@@ -129,12 +130,15 @@ class Plan(private val context: Application, private val model: AppModel) {
             .associate { it.packageName to it.loadLabel(pm).toString() }
     }
 
-    /** The lists that know the app, the one with the most patches first. Xposed modules only when nothing else fits. */
+    /**
+     * The lists that know the app, the one with the most patches first. Xposed modules only when nothing else fits.
+     * Morphe and ReVanced are always there: patches of one's own need them, also for apps their lists don't know.
+     */
     fun choices(d: Draft, lists: List<Pair<PatchSource, PatchIndex>>? = ui.value.lists): List<Pair<PatchSource, Int>> =
         (lists.orEmpty().map { (s, i) -> s to i.patches.count { it.fits(d.pkg) } } +
             // a list that isn't here yet, for example one that came with a recipe
             listOfNotNull(d.source?.takeIf { s -> lists != null && lists.none { it.first.id == s.id } }?.to(d.chosen.size)))
-            .filter { it.second > 0 || it.first.id == d.source?.id }
+            .filter { (s, n) -> n > 0 || s.id == d.source?.id || s.builtin && s.tool != "lspatch" }
             .sortedByDescending { (s, n) -> if (s.tool == "lspatch") 0 else n }
 
     private fun recommended(d: Draft, s: PatchSource?, lists: List<Pair<PatchSource, PatchIndex>>?): Map<String, JsonObject> =
@@ -144,7 +148,7 @@ class Plan(private val context: Application, private val model: AppModel) {
     private fun settle(d: Draft, lists: List<Pair<PatchSource, PatchIndex>>?): Draft {
         if (lists == null || d.id != null) return d
         if (d.settled || d.source != null) return d
-        val s = choices(d, lists).firstOrNull()?.first ?: return d
+        val s = choices(d, lists).firstOrNull { it.second > 0 }?.first ?: return d
         return d.copy(source = s, chosen = recommended(d, s, lists))
     }
 
@@ -328,7 +332,7 @@ class Plan(private val context: Application, private val model: AppModel) {
     private fun draft(change: (Draft) -> Draft) = ui.update { u -> if (u.saving || u.saved != null) u else u.copy(draft = u.draft?.let(change), saveProblem = null) }
 
     /** Null builds the app as it is. */
-    fun source(s: PatchSource?) = draft { d -> if (d.source?.id == s?.id) d else d.copy(source = s, own = if (s?.tool == d.tool) d.own else emptyList(), pin = null, chosen = emptyMap()).let { it.copy(chosen = recommended(it, s, ui.value.lists)) } }
+    fun source(s: PatchSource?) = draft { d -> if (d.source?.id == s?.id) d else d.copy(source = s, own = if (s?.tool == d.tool) d.own else d.own.filter { bundleTool(it.url) == s?.tool }, pin = null, chosen = emptyMap()).let { it.copy(chosen = recommended(it, s, ui.value.lists)) } }
     fun toggle(p: Patch) = draft { d -> d.copy(chosen = if (p.name in d.chosen) d.chosen - p.name else d.chosen + (p.name to NONE)) }
     fun all(patches: List<Patch>) = draft { d -> d.copy(chosen = d.chosen + patches.associate { it.name to (d.chosen[it.name] ?: NONE) }) }
     fun recommended() = draft { d -> d.copy(chosen = recommended(d, d.source, ui.value.lists)) }
@@ -345,6 +349,12 @@ class Plan(private val context: Application, private val model: AppModel) {
     }
     fun prerelease(on: Boolean) = draft { it.copy(origin = it.origin.copy(prerelease = on), moved = true) }
     fun own(p: CustomPatch) = draft { d -> d.copy(own = if (d.own.any { it.id == p.id }) d.own.map { if (it.id == p.id) p else it } else d.own + p) }
+    /** An app is built with one tool. A patch file for the other one takes the app there. */
+    fun switchFor(p: CustomPatch) {
+        val s = BUILTIN.find { it.tool == bundleTool(p.url) } ?: return
+        own(p)
+        source(s)
+    }
     fun dropOwn(p: CustomPatch) = draft { d -> d.copy(own = d.own.filter { it.id != p.id }) }
     fun pin(version: String?) = draft { it.copy(pin = version) }
     fun companion(on: Boolean) = draft { it.copy(companion = on) }

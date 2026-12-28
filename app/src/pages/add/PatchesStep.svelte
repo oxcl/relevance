@@ -9,7 +9,7 @@
   import StepNav from '$c/StepNav.svelte';
   import { draft } from '$lib/draft.svelte';
   import { loadIndex, sourceFor, data } from '$lib/store.svelte';
-  import { patchesForPackage, pickTarget, findPatch, sortVersionsDesc, versionsFor, isRecommended, renamedPatch, replacesIcon } from '$shared/logic';
+  import { bundleTool, patchesForPackage, pickTarget, findPatch, sortVersionsDesc, versionsFor, isRecommended, renamedPatch, replacesIcon } from '$shared/logic';
   import type { PatchDef, PatchOptionDef, CustomPatch } from '$shared/types';
   import { ripple, scrollArea } from '$lib/ui.svelte';
   import { navigate, router } from '$lib/router.svelte';
@@ -18,8 +18,8 @@
   const d = draft.d;
   const app = d.app;
   const pkg = app.packageName;
-  const src = sourceFor(app.tool, app.patchSourceId)!;
-  const toolName = { revanced: 'ReVanced', morphe: 'Morphe', lspatch: 'LSPatch', none: '' }[app.tool];
+  const src = $derived(sourceFor(app.tool, app.patchSourceId)!);
+  const toolName = $derived({ revanced: 'ReVanced', morphe: 'Morphe', lspatch: 'LSPatch', none: '' }[app.tool]);
   const isModules = app.tool === 'lspatch';
 
   let loading = $state(true);
@@ -84,7 +84,26 @@
   function saveCustom() {
     const c = { ...customDraft, id: customDraft.id || `c${Date.now().toString(36)}` };
     app.customPatches = [...app.customPatches.filter((x) => x.id !== c.id), c];
+    if (otherTool(c.url)) switchFor(c.url);
     customOpen = false;
+  }
+  const NAMES = { morphe: 'Morphe', revanced: 'ReVanced' };
+  /** The tool a patch file is for, when the app is built with the other one */
+  const otherTool = (url: string) => {
+    const t = bundleTool(url);
+    return t && !isModules && app.tool !== t ? t : null;
+  };
+  const misfit = $derived(app.customPatches.find((c) => c.enabled && otherTool(c.url)));
+  function switchFor(url: string) {
+    const t = otherTool(url);
+    if (!t) return;
+    app.tool = t;
+    app.patchSourceId = t;
+    app.patches = [];
+    app.customPatches = app.customPatches.filter((c) => bundleTool(c.url) === t);
+    app.pin = null;
+    pinOn = false;
+    loadIndex(src);
   }
   function editCustom(c?: CustomPatch) {
     customDraft = c ? { ...c } : { id: '', name: '', description: '', url: '', enabled: true };
@@ -127,6 +146,13 @@
         </div>
       {/if}
     </div>
+    {#if misfit}
+      <div class="notice misfit" transition:slide>
+        <Icon name="swap_horiz" />
+        <span><b>{misfit.name} needs {NAMES[otherTool(misfit.url)!]}.</b> An app is built with one tool, so the {toolName} patches are taken out when you switch.</span>
+        <button class="btn sm" use:ripple onclick={() => switchFor(misfit!.url)}>Switch to {NAMES[otherTool(misfit.url)!]}</button>
+      </div>
+    {/if}
     {#if missing.length}
       <div class="notice error missing" transition:slide>
         <Icon name="warning" />
@@ -268,17 +294,25 @@
       <label class="field"><span class="label">Description</span><input class="input" bind:value={customDraft.description} placeholder="Applies a dark theme regardless of settings." /></label>
       <label class="field"><span class="label">Patch bundle</span><input class="input mono" bind:value={customDraft.url} placeholder="https://github.com/owner/patches  or  https://…/patches.{app.tool === 'morphe' ? 'mpp' : 'rvp'}" /></label>
       <p class="hint"><Icon name="info" size={16} />A {toolName} bundle (.{app.tool === 'morphe' ? 'mpp' : 'rvp'}) from a direct link or the newest GitHub/GitLab release.</p>
+      {#if otherTool(customDraft.url)}<div class="notice" transition:slide><Icon name="swap_horiz" /><span>This is a patch for {NAMES[otherTool(customDraft.url)!]}. An app is built with one tool, so the {toolName} patches are taken out when you switch.</span></div>{/if}
     {/if}
   </div>
   {#snippet actions()}
     <button class="btn soft" onclick={() => (customOpen = false)}>Cancel</button>
-    <button class="btn" disabled={!customDraft.name || !/^https:\/\//.test(customDraft.url)} onclick={saveCustom}>Save</button>
+    <button class="btn" disabled={!customDraft.name || !/^https:\/\//.test(customDraft.url)} onclick={saveCustom}>{otherTool(customDraft.url) ? `Switch to ${NAMES[otherTool(customDraft.url)!]}` : 'Save'}</button>
   {/snippet}
 </Dialog>
 
 <StepNav {go} canNext={!target.conflict && !missing.length} />
 
 <style>
+  .misfit {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .misfit span {
+    flex: 1 1 240px;
+  }
   .quick {
     display: flex;
     padding: 3px;

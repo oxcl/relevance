@@ -8,7 +8,7 @@
   import ToolLogo from '$c/ToolLogo.svelte';
   import { draft } from '$lib/draft.svelte';
   import { loadIndex, patchSources, data } from '$lib/store.svelte';
-  import { specificPatches, newestSupported, versionsFor } from '$shared/logic';
+  import { bundleTool, specificPatches, newestSupported, versionsFor } from '$shared/logic';
   import type { PatchToolId, ToolId, PatchDef } from '$shared/types';
   import { ripple } from '$lib/ui.svelte';
 
@@ -48,7 +48,7 @@
     if (d.app.tool !== t) {
       d.app.tool = t;
       d.app.patches = [];
-      d.app.customPatches = [];
+      d.app.customPatches = d.app.customPatches.filter((c) => bundleTool(c.url) === t);
       d.app.pin = null;
     }
     d.app.patchSourceId = t === 'none' ? undefined : chosenSource[t];
