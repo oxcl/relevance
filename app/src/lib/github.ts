@@ -46,7 +46,13 @@ export class GitHubProvider implements HostingProvider {
     const useCache = (init.method || 'GET') === 'GET' && init.etag !== false;
     const cached = useCache ? etags.get(url) : undefined;
     if (cached) headers['If-None-Match'] = cached.etag;
-    const r = await fetch(url, { ...init, headers, cache: 'no-store' });
+    let r = await fetch(url, { ...init, headers, cache: 'no-store' });
+    // GitHub now and then refuses a sign-in that is fine. Only when it keeps doing so has the sign-in ended.
+    for (const wait of [1000, 3000]) {
+      if (r.status !== 401) break;
+      await new Promise((f) => setTimeout(f, wait));
+      r = await fetch(url, { ...init, headers, cache: 'no-store' });
+    }
     const sc = r.headers.get('x-oauth-scopes');
     if (sc !== null) this._scopes = sc.split(',').map((s) => s.trim()).filter(Boolean);
     if (r.status === 304 && cached) return cached.body;

@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -77,6 +78,7 @@ import pw.digga.relevance.At
 import pw.digga.relevance.R
 import pw.digga.relevance.Ui
 import pw.digga.relevance.data.Build
+import pw.digga.relevance.data.ENDED
 import pw.digga.relevance.data.GitHub
 import pw.digga.relevance.data.Installed
 import pw.digga.relevance.data.Item
@@ -92,6 +94,7 @@ fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyLis
     val c = C
     val pull = rememberPullToRefreshState()
     val onApp = go
+    val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     val words = query.trim().lowercase()
     val found = remember(ui.items, words) { if (words.isEmpty()) ui.items else ui.items.filter { words in it.app.title.lowercase() || words in it.pkg.lowercase() || words in it.app.listing.summary.lowercase() } }
@@ -120,7 +123,9 @@ fun Home(ui: Ui, installs: Map<String, Progress>, model: AppModel, list: LazyLis
             item("hero") { Hero(ui, ui.items.filter { it.kind == Kind.UPDATE }, installs, model, list, go) }
             if (ui.items.size > 7) item("search") { Field(query, { query = it }, "Search your apps", R.drawable.ic_search, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), clear = true) }
             if (words.isNotEmpty() && found.isEmpty()) item("none") { Text("Nothing matches “$query”.", Modifier.padding(22.dp), color = c.muted) }
-            ui.error?.let { e -> item("error") { Notice("The store couldn't be refreshed", e, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp), c.errorC, c.error, R.drawable.ic_error) } }
+            ui.error?.let { e -> item("error") { Notice("The store couldn't be refreshed", e, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp), c.errorC, c.error, R.drawable.ic_error) {
+                if (e == ENDED) Pill(if (ui.signingIn) "Signing in" else "Sign in again", { model.signIn(context) }, Modifier.padding(top = 8.dp), Tone.MAIN, enabled = !ui.signingIn)
+            } } }
             if (ui.own != null) item("own") {
                 val p = installs[Installs.SELF]
                 Notice("A new version of this app is ready", null, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp), c.plumC, c.plum, R.drawable.ic_update) {

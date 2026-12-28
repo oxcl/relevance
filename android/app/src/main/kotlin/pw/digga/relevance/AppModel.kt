@@ -187,6 +187,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         watching?.cancel()
         watching = viewModelScope.launch {
             var waiting = if (expect != null) 12 else 0
+            var said: String? = null
             while (visible) {
                 val before = ui.value.running
                 try {
@@ -194,7 +195,9 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
                     val steps = now.mapValues { (_, r) -> hub.steps(repo, r.id) }
                     if (expect in now) waiting = 0
                     val keep = if (waiting > 0 && expect != null && expect !in now) before.filterKeys { it == expect } else emptyMap()
-                    ui.update { it.copy(running = now + keep, steps = steps) }
+                    // it works again, so what went wrong a moment ago is over
+                    ui.update { it.copy(running = now + keep, steps = steps, error = it.error.takeIf { e -> e != said }) }
+                    said = null
                     if (before.keys.any { it !in now && it !in keep }) {
                         val s = hub.store(repo)
                         prefs.snapshot = s
@@ -202,7 +205,9 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
                     }
                     if (now.isEmpty() && waiting <= 0) return@launch
                 } catch (e: Problem) {
-                    ui.update { it.copy(error = e.message) }
+                    said = e.message
+                    // nobody follows the build any more, so it must not look as if it went on
+                    ui.update { if (e.code == 401) it.copy(error = said, running = emptyMap(), steps = emptyMap()) else it.copy(error = said) }
                     if (e.code == 401) return@launch
                 }
                 waiting--

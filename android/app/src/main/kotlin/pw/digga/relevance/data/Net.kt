@@ -142,10 +142,34 @@ const val UPDATE = "relevance-update.yml"
 
 private val SOCKETS by lazy { OkHttpClient.Builder().pingInterval(25, TimeUnit.SECONDS).build() }
 
+/** What the user reads when GitHub took the sign-in back */
+const val ENDED = "GitHub no longer accepts your sign-in. Sign in again to go on."
+private val RETRIES = listOf(1_000L, 3_000L)
+
 class GitHub(private val token: String?) {
     val signedIn get() = token != null
 
-    private suspend fun text(url: String, auth: Boolean = true, accept: String = "application/vnd.github+json", method: String = "GET", body: String? = null): String? =
+    /**
+     * GitHub now and then refuses a sign-in that is fine, so one refusal says nothing. A refused request did nothing, so it can be sent again.
+     * The sign-in has ended only when GitHub keeps refusing, also to say whose it is.
+     */
+    private suspend fun text(url: String, auth: Boolean = true, accept: String = "application/vnd.github+json", method: String = "GET", body: String? = null): String? {
+        for (wait in RETRIES) try {
+            return once(url, auth, accept, method, body)
+        } catch (e: Problem) {
+            if (e.code != 401 || !auth || token == null) throw e
+            delay(wait)
+        }
+        try {
+            return once(url, auth, accept, method, body)
+        } catch (e: Problem) {
+            if (e.code != 401 || !auth || token == null) throw e
+            val ended = try { once("${Hosts.api}/user"); false } catch (u: Problem) { u.code == 401 }
+            throw if (ended) Problem(ENDED, 401) else Problem("GitHub refused the request for a moment. Try again.")
+        }
+    }
+
+    private suspend fun once(url: String, auth: Boolean = true, accept: String = "application/vnd.github+json", method: String = "GET", body: String? = null): String? =
         withContext(Dispatchers.IO) {
             val c = try {
                 open(url, if (auth) token else null, accept, method, body)
@@ -156,7 +180,7 @@ class GitHub(private val token: String?) {
                 when (val code = c.responseCode) {
                     in 200..299 -> c.inputStream.bufferedReader().readText()
                     404 -> null
-                    401 -> throw Problem("GitHub no longer accepts your sign-in. Sign in again in the settings.", 401)
+                    401 -> throw Problem(ENDED, 401)
                     403, 429 -> throw Problem(
                         if (c.getHeaderField("x-ratelimit-remaining") == "0") "GitHub's request limit is used up. It resets within the hour." else "GitHub refused the request ($code).", code,
                     )
