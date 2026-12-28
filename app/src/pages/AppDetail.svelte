@@ -6,12 +6,13 @@
   import StatusPill from '$c/StatusPill.svelte';
   import Switch from '$c/Switch.svelte';
   import Dialog from '$c/Dialog.svelte';
+  import VersionPicker from '$c/VersionPicker.svelte';
   import NotFound from './NotFound.svelte';
   import { router, navigate } from '$lib/router.svelte';
   import { data, session, gh, appState, appStatus, displayName, displayPackage, startBuild, checkUpdates, saveConfig, publishSite, sourceFor, refresh } from '$lib/store.svelte';
   import { sourceLabel, sourceAutoUpdates } from '$shared/sources';
   import { missingCompanion, companionApp } from '$shared/companions';
-  import { formatBytes, encodeRecipe, recipeFromApp, isReleaseOf } from '$shared/logic';
+  import { formatBytes, encodeRecipe, recipeFromApp, isReleaseOf, versionSuspected } from '$shared/logic';
   import { ripple, toast, errorToast, timeAgo, duration, copy, scrollArea } from '$lib/ui.svelte';
 
   const id = router.route.params.id;
@@ -42,6 +43,8 @@
     busy = '';
   }
   let trustOpen = $state(false);
+  let versionsOpen = $state(false);
+  const suspected = $derived(versionSuspected(st.attention));
   const shortCert = (c?: string) => (c ? c.slice(0, 16).toUpperCase().replace(/(.{4})/g, '$1 ').trim() + '…' : '—');
   async function trustNewSignature() {
     busy = 'trust';
@@ -191,12 +194,14 @@
     <div class="att" transition:slide>
       <Icon name="warning" fill size={26} />
       <div class="grow">
-        <b>{st.attention.kind === 'build-failed' ? 'The last update failed to build' : st.attention.kind === 'selection-changed' ? 'Your patch selection needs a review' : st.attention.kind === 'signature-changed' ? "The original app isn't signed by its usual developer key" : st.attention.kind === 'check-failed' ? "Can't look for updates" : 'No newer version fits'}</b>
+        <b>{st.attention.kind === 'build-failed' ? (suspected ? "The patches don't seem to fit this version" : st.current ? 'The last update failed to build' : 'The build failed') : st.attention.kind === 'selection-changed' ? 'Your patch selection needs a review' : st.attention.kind === 'signature-changed' ? "The original app isn't signed by its usual developer key" : st.attention.kind === 'check-failed' ? "Can't look for updates" : 'No newer version fits'}</b>
         <div>{st.attention.message}</div>
         {#if st.attention.details?.length && st.attention.details.join(' ') !== st.attention.message}<div class="mono small det">{st.attention.details.join(' · ')}</div>{/if}
       </div>
       <div class="att-acts">
-        {#if st.attention.kind === 'build-failed'}<button class="btn sm light" onclick={rebuild}>Try again</button>
+        {#if st.attention.kind === 'build-failed'}
+          {#if sourceAutoUpdates(app.source.type)}<button class="btn sm {suspected ? 'light' : 'ghost'}" style="order:{suspected ? 0 : 1}" onclick={() => (versionsOpen = true)}>Try another version</button>{/if}
+          <button class="btn sm {suspected ? 'ghost' : 'light'}" onclick={rebuild}>Try again</button>
         {:else if st.attention.kind === 'signature-changed'}<button class="btn sm light" onclick={() => (trustOpen = true)}>Trust new signature</button>
         {:else}<a class="btn sm light" href="/apps/{id}/edit/patches">Review patches</a>{/if}
         {#if st.history[0]?.runId}<a class="btn sm ghost" href="/builds/{st.history[0].runId}">Log</a>{/if}
@@ -306,6 +311,8 @@
       {/if}
     </div>
   {/key}
+
+  <VersionPicker bind:open={versionsOpen} {app} {st} />
 
   <Dialog bind:open={trustOpen} title="Trust a new signing key?" icon="key">
     <p>The last download of {displayName(app)} was signed by a different key than the original you pinned. That happens when a developer rotates keys, but it's also exactly what a modified or malicious copy looks like.</p>

@@ -23,7 +23,7 @@ import pw.digga.relevance.ui.IconFiles
 // What can be patched, and how a choice becomes a change of relevance.json. The rules are those of shared/logic.ts,
 // shared/sources.ts and shared/companions.ts.
 
-@Serializable data class PatchIndex(val name: String = "", val version: String = "", val fetchedAt: String = "", val patches: List<Patch> = emptyList())
+@Serializable data class PatchIndex(val name: String = "", val version: String = "", val fetchedAt: String = "", val releasedAt: String? = null, val patches: List<Patch> = emptyList())
 
 @Serializable
 data class Patch(
@@ -169,6 +169,8 @@ data class SourceInfo(
     val website: String? = null,
     val latest: String? = null,
     val versions: List<String>? = null,
+    /** Version to when it came out. APKPure's only when asked for. */
+    val dates: Map<String, String> = emptyMap(),
     val screenshots: List<String> = emptyList(),
     val assets: List<SourceFile> = emptyList(),
 )

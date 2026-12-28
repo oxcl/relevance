@@ -20,17 +20,17 @@ const BUNDLE_EXT: Record<string, RegExp> = {
 };
 
 /** Find a download URL + version for a patch bundle source. */
-export async function resolveBundle(src: { tool: PatchToolId; url: string; id?: string }): Promise<{ url: string; version: string }> {
+export async function resolveBundle(src: { tool: PatchToolId; url: string; id?: string }): Promise<{ url: string; version: string; date?: string }> {
   if (src.id === 'revanced' || /api\.revanced\.app/.test(src.url)) {
     const j: any = await (await fetch('https://api.revanced.app/v5/patches')).json();
-    return { url: j.download_url, version: j.version };
+    return { url: j.download_url, version: j.version, date: j.created_at };
   }
   const ext = BUNDLE_EXT[src.tool] || /\.(rvp|mpp|jar)$/i;
   if (ext.test(new URL(src.url).pathname)) return { url: src.url, version: new URL(src.url).pathname.split('/').pop()! };
   const gh = src.url.match(/github\.com\/([^/]+)\/([^/#?]+)/);
   if (gh) {
     const a = await latestReleaseAsset(`${gh[1]}/${gh[2].replace(/\.git$/, '')}`, ext);
-    return { url: a.url, version: a.tag };
+    return { url: a.url, version: a.tag, date: a.date };
   }
   const gl = src.url.match(/gitlab\.com\/(.+?)\/?$/);
   if (gl) {
@@ -38,7 +38,7 @@ export async function resolveBundle(src: { tool: PatchToolId; url: string; id?: 
     const rels: any[] = await (await fetch(`https://gitlab.com/api/v4/projects/${proj}/releases?per_page=10`)).json();
     for (const r of rels) {
       const link = (r.assets?.links || []).find((l: any) => ext.test(l.name) || ext.test(l.url));
-      if (link) return { url: link.direct_asset_url || link.url, version: r.tag_name };
+      if (link) return { url: link.direct_asset_url || link.url, version: r.tag_name, date: r.released_at };
     }
     throw new Error(`No patch bundle found in GitLab releases of ${gl[1]}`);
   }
@@ -177,11 +177,8 @@ export async function indexSource(src: PatchSource): Promise<PatchIndex> {
   }
   const list = await tryPatchesList(src.url);
   if (list) {
-    let bundleUrl: string | undefined;
-    try {
-      bundleUrl = (await resolveBundle(src)).url;
-    } catch {}
-    return { ...base, version: list.version, bundleUrl, patches: list.patches };
+    const b = await resolveBundle(src).catch(() => null);
+    return { ...base, version: list.version, releasedAt: b?.date, bundleUrl: b?.url, patches: list.patches };
   }
   const { file, version } = await fetchBundle(src);
   const cli = await fetchCli(src.tool);
@@ -192,7 +189,8 @@ export async function indexSource(src: PatchSource): Promise<PatchIndex> {
   const out = await run('java', args, { quiet: false });
   const patches = parseListPatches(out);
   log(`Indexed ${patches.length} patches from ${src.name} ${version}`);
-  return { ...base, version, bundleUrl: (await resolveBundle(src)).url, patches };
+  const b = await resolveBundle(src);
+  return { ...base, version, releasedAt: b.date, bundleUrl: b.url, patches };
 }
 
 async function indexLsposed(): Promise<PatchDef[]> {

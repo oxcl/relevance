@@ -75,6 +75,7 @@ import pw.digga.relevance.data.missingCompanion
 import pw.digga.relevance.data.recipeOf
 import pw.digga.relevance.data.remove
 import pw.digga.relevance.data.toolName
+import pw.digga.relevance.data.versionSuspected
 import pw.digga.relevance.install.Progress
 
 @Composable
@@ -118,7 +119,7 @@ fun Detail(i: Item, ui: Ui, p: Progress?, model: AppModel, onBack: () -> Unit, g
             Working(p, i.app.id, model)
 
             i.state.attention?.let { a ->
-                Notice("Needs attention", a.message, icon = R.drawable.ic_warning) {
+                Notice(if (a.versionSuspected) "The patches don't seem to fit this version" else "Needs attention", a.message, icon = R.drawable.ic_warning) {
                     if (a.details.joinToString(" ") != a.message) a.details.take(8).forEach { Text("• $it", style = T.small, color = c.onAmberC) }
                     if (edit) Settle(a, i, ui, model, onEdit, go)
                 }
@@ -205,6 +206,8 @@ fun Line(@DrawableRes icon: Int, text: String, enabled: Boolean = true, more: St
 private fun Settle(a: Attention, i: Item, ui: Ui, model: AppModel, onEdit: () -> Unit, go: (String) -> Unit) {
     val free = "settle" !in ui.busy
     var trust by rememberSaveable { mutableStateOf(false) }
+    var versions by rememberSaveable { mutableStateOf(false) }
+    if (versions) VersionSheet(i, model, { versions = false })
     if (trust) {
         Text("Only go on if you know that the developer really changed the key, for example from their own announcement. The next download then counts as the original.", Modifier.padding(top = 8.dp), style = T.small, color = C.onAmberC)
         Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
@@ -215,7 +218,12 @@ private fun Settle(a: Attention, i: Item, ui: Ui, model: AppModel, onEdit: () ->
     }
     Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
         when (a.kind) {
-            "build-failed" -> Pill("Try again", { model.build(i) }, enabled = i.app.id !in ui.running)
+            "build-failed" -> {
+                val other: @Composable (Tone) -> Unit = { if (i.canChange) Pill("Try another version", { versions = true }, tone = it, enabled = i.app.id !in ui.running) }
+                if (a.versionSuspected) other(Tone.MAIN)
+                Pill("Try again", { model.build(i) }, tone = if (a.versionSuspected && i.canChange) Tone.QUIET else Tone.MAIN, enabled = i.app.id !in ui.running)
+                if (!a.versionSuspected) other(Tone.QUIET)
+            }
             "signature-changed" -> Pill("Trust the new key", { trust = true })
             "check-failed" -> Pill("Look again", { model.check(i) }, enabled = "check" !in ui.busy)
             else -> Pill("Look at the patches", onEdit)

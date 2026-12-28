@@ -263,13 +263,13 @@ export function setOutput(k: string, v: string) {
   if (env.GITHUB_OUTPUT) writeFileSync(env.GITHUB_OUTPUT, `${k}=${v}\n`, { flag: 'a' });
 }
 
-export async function latestReleaseAsset(ownerRepo: string, re: RegExp): Promise<{ url: string; name: string; tag: string }> {
+export async function latestReleaseAsset(ownerRepo: string, re: RegExp): Promise<{ url: string; name: string; tag: string; date?: string }> {
   const all: any[] = await ghApi(`/repos/${ownerRepo}/releases?per_page=15`);
   const rels = [...all.filter((r) => !r.prerelease), ...all.filter((r) => r.prerelease)];
   for (const rel of rels) {
     if (rel.draft) continue;
     const a = rel.assets.find((x: any) => re.test(x.name));
-    if (a) return { url: a.browser_download_url, name: a.name, tag: rel.tag_name };
+    if (a) return { url: a.browser_download_url, name: a.name, tag: rel.tag_name, date: rel.published_at };
   }
   throw new Error(`No release asset matching ${re} in ${ownerRepo}`);
 }

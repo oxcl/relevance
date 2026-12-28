@@ -1,0 +1,1 @@
+When a build fails because the patches do not fit, you can try another version right there. The app shows how many patches fitted each one and suggests the next.

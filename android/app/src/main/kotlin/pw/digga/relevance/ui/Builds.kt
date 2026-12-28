@@ -66,6 +66,7 @@ import pw.digga.relevance.AppModel
 import pw.digga.relevance.At
 import pw.digga.relevance.R
 import pw.digga.relevance.Ui
+import pw.digga.relevance.data.versionSuspected
 import pw.digga.relevance.data.Build
 import pw.digga.relevance.data.GitHub
 import pw.digga.relevance.data.LogLine
@@ -261,7 +262,13 @@ fun RunPage(id: Long, ui: Ui, model: AppModel, onBack: () -> Unit, go: (String) 
             Notice("${app.app.title} ${app.state.current?.version.orEmpty()} is in your store", null, Modifier.animateItem().padding(16.dp, 6.dp), c.oliveC, c.onOliveC, R.drawable.ic_sprout) { Pill("See the app", { go(app.app.id) }, Modifier.padding(top = 8.dp)) }
         }
         if (done && run?.conclusion == "failure" && app?.state?.attention != null) item("bad") {
-            Notice(if (app.state.current != null) "The last good build stays in the store" else "Nothing is in the store yet", app.state.attention.details.firstOrNull() ?: app.state.attention.message, Modifier.animateItem().padding(16.dp, 6.dp), c.errorC, c.error, R.drawable.ic_error)
+            Notice(if (app.state.current != null) "The last good build stays in the store" else "Nothing is in the store yet", app.state.attention.details.firstOrNull() ?: app.state.attention.message, Modifier.animateItem().padding(16.dp, 6.dp), c.errorC, c.error, R.drawable.ic_error) {
+                if (app.canChange && app.state.attention.kind == "build-failed" && ui.canEdit != false) {
+                    var versions by rememberSaveable { mutableStateOf(false) }
+                    Pill("Try another version", { versions = true }, Modifier.padding(top = 10.dp), if (app.state.attention.versionSuspected) Tone.MAIN else Tone.QUIET, enabled = app.app.id !in ui.running)
+                    if (versions) VersionSheet(app, model, { versions = false }) { go(app.app.id) }
+                }
+            }
         }
         plan.forEachIndexed { n, (s, name) ->
             val (status, conclusion) = states[n]

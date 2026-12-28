@@ -5,10 +5,12 @@
   import Icon from '$c/Icon.svelte';
   import AppIcon from '$c/AppIcon.svelte';
   import Progress from '$c/Progress.svelte';
+  import VersionPicker from '$c/VersionPicker.svelte';
   import { router } from '$lib/router.svelte';
   import { data, gh, session, appState, displayName, refresh } from '$lib/store.svelte';
   import type { Job, WorkflowRun } from '$lib/provider';
-  import { buildSteps } from '$shared/logic';
+  import { buildSteps, versionSuspected } from '$shared/logic';
+  import { sourceAutoUpdates } from '$shared/sources';
   import { duration, ripple, toast, errorToast, petals, copy, timeAgo } from '$lib/ui.svelte';
 
   const runId = Number(router.route.params.run);
@@ -23,6 +25,7 @@
   let live = $state(false);
   let error = $state('');
   let celebrated = false;
+  let versionsOpen = $state(false);
   const fetchedJobLogs = new Set<number>();
 
   const app = $derived(run?.appId ? data.config?.apps.find((a) => a.id === run!.appId) : null);
@@ -252,7 +255,10 @@
     </div>
   {/if}
   {#if done && run.conclusion === 'failure' && st?.attention}
-    <div class="notice error done" in:fly={{ y: 10 }}><Icon name="error" /><span>{(st.attention.details?.[0] || st.attention.message).replace(/\.$/, '')}{st.current ? '. The last good build stays published.' : '.'}</span></div>
+    <div class="notice error done" in:fly={{ y: 10 }}><Icon name="error" /><span>{(st.attention.details?.[0] || st.attention.message).replace(/\.$/, '')}{st.current ? '. The last good build stays published.' : '.'}</span>
+      {#if app && st.attention.kind === 'build-failed' && sourceAutoUpdates(app.source.type)}<button class="btn sm {versionSuspected(st.attention) ? '' : 'outlined'}" onclick={() => (versionsOpen = true)}>Try another version</button>{/if}
+    </div>
+    {#if app}<VersionPicker bind:open={versionsOpen} {app} {st} />{/if}
   {/if}
 
   <div class="steps">
@@ -400,6 +406,14 @@
   }
   .done span {
     flex: 1;
+  }
+  @media (max-width: 640px) {
+    .done {
+      flex-wrap: wrap;
+    }
+    .done span {
+      flex-basis: calc(100% - 50px);
+    }
   }
   .steps {
     position: relative;

@@ -8,6 +8,8 @@ export interface SourceInfo extends SourceMeta {
   packageName?: string;
   /** versions the source can deliver; null = only the latest */
   versions: string[] | null;
+  /** version → when it came out, where the source tells (APKPure only when asked: see versionDates) */
+  dates?: Record<string, string>;
   /** github: assets of the newest release */
   assets?: { name: string; size: number; url: string }[];
   size?: number;
@@ -135,6 +137,13 @@ const tagVersion = (t: string) => t.replace(/^[^0-9]*/, '') || t;
 
 // ------------------------------------------------------------------ resolve
 
+/** When each version came out. APKPure has several files per version; the first one counts. */
+export async function apkpureDates(url: string, get: typeof fetch): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const v of await apkpureVariants(apkpurePage(url).pkg, (u, i) => get(u, i))) if (v.date && (!out[v.version] || v.date < out[v.version])) out[v.version] = v.date;
+  return out;
+}
+
 export async function resolveSource(src: AppSource, ctx: Ctx): Promise<SourceInfo> {
   switch (src.type) {
     case 'github': {
@@ -148,6 +157,7 @@ export async function resolveSource(src: AppSource, ctx: Ctx): Promise<SourceInf
         website: meta.homepage || meta.html_url,
         iconUrl: meta.owner?.avatar_url,
         versions: withApk.map((r) => tagVersion(r.tag_name)),
+        dates: Object.fromEntries(withApk.map((r) => [tagVersion(r.tag_name), r.published_at])),
         latest: latest ? tagVersion(latest.tag_name) : undefined,
         assets: (latest?.assets || []).map((a: any) => ({ name: a.name, size: a.size, url: a.browser_download_url })),
         size: latest ? pickAsset(latest, src.assetPattern)?.size : undefined,

@@ -1,5 +1,13 @@
 package pw.digga.relevance
 
+import pw.digga.relevance.data.App
+import pw.digga.relevance.data.BUILTIN
+import pw.digga.relevance.data.Choices
+import pw.digga.relevance.data.Origin
+import pw.digga.relevance.data.Tried
+import pw.digga.relevance.data.choices
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -204,6 +212,21 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun build(item: Item) = build(listOf(item.app.id))
+
+    /** What else a failed app could be built from */
+    suspend fun choices(app: App, tried: List<Tried>): Choices = coroutineScope {
+        val repo = ui.value.repo ?: throw Problem("No store is open.")
+        val source = (BUILTIN + ui.value.snapshot?.config?.patchSources.orEmpty()).run { find { it.id == app.patchSourceId } ?: find { it.tool == app.tool } }
+        // without the list of patches there is still something to choose from
+        val index = async { if (source == null || app.tool == "lspatch") null else try { hub.index(repo, source) } catch (e: Problem) { null } }
+        val s = app.source ?: throw Problem("This app has no source.")
+        choices(app, hub.source(Origin(s.type, s.url, s.assetPattern, s.prerelease), dates = true), index.await(), tried)
+    }
+
+    /** Builds an app from this version, and stays with it. */
+    fun build(item: Item, version: String) = act("version") {
+        change("relevance: try ${item.app.id} $version") { c, _ -> setApp(c, item.app.id, "pin", JsonPrimitive(version)).let { Change(it.config, listOf(item.app.id)) } }
+    }
 
     private fun build(ids: List<String>) {
         val repo = ui.value.repo ?: return

@@ -117,7 +117,7 @@ data class Build(
 /** The key the app's own developer signs with, remembered from the first build */
 @Serializable data class Cert(val sha256: List<String> = emptyList(), val firstSeen: String = "")
 
-@Serializable data class Attention(val kind: String, val message: String = "", val at: String = "", val details: List<String> = emptyList())
+@Serializable data class Attention(val kind: String, val message: String = "", val at: String = "", val details: List<String> = emptyList(), val version: String? = null, val suspect: String? = null)
 
 /** A store as it was last read. Kept on the phone, so that the app opens at once and without a connection. */
 @Serializable data class Snapshot(val repo: String, val config: Config, val states: Map<String, AppState>, val at: Long)

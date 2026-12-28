@@ -1,4 +1,4 @@
-import type { AppConfig, AppState, Attention, PatchDef, PatchIndex, Recipe, SelectedPatch, StepDef, ToolId } from './types';
+import type { AppConfig, AppState, Attention, BuildEntry, PatchDef, PatchIndex, Recipe, SelectedPatch, StepDef, ToolId } from './types';
 
 /** Compare two version strings naturally. Returns >0 if a>b. */
 export function compareVersions(a: string, b: string): number {
@@ -336,3 +336,48 @@ export function formatBytes(n: number | undefined): string {
 export const ICON_REPLACING_PATCHES = ['Custom branding'];
 export const replacesIcon = (name: string) => ICON_REPLACING_PATCHES.includes(name);
 export const isRecommended = (p: Pick<PatchDef, 'name' | 'default'>) => p.default !== false && !replacesIcon(p.name);
+
+// ------------------------------------------------------------------ trying other versions after a failed build
+
+export interface Tried {
+  version: string;
+  /** the build worked */
+  ok: boolean;
+  /** how many of the patches fitted, when that was the trouble */
+  fit?: number;
+  of?: number;
+}
+/** What became of each version, by its newest build. Same rules as in the Android app (Versions.kt). */
+export function triedVersions(history: BuildEntry[]): Tried[] {
+  const out = new Map<string, Tried>();
+  for (const h of [...history].sort((a, b) => (a.at < b.at ? 1 : -1))) {
+    if (!h.version || out.has(h.version) || (h.status !== 'success' && h.status !== 'failure')) continue;
+    const m = h.status === 'failure' && h.error?.match(/^(\d+) of (\d+) patches were not applied/);
+    out.set(h.version, { version: h.version, ok: h.status === 'success', ...(m ? { fit: +m[2] - +m[1], of: +m[2] } : {}) });
+  }
+  return [...out.values()];
+}
+
+/** Does a failed build look like the patches and the version don't go together? */
+export const versionSuspected = (att: Attention | null | undefined) =>
+  att?.kind === 'build-failed' && (att.suspect ? att.suspect === 'version' : (att.details || []).some((d) => /patches were not applied/.test(d)));
+
+/**
+ * The version to try next. Patches are made with an app that is out at that time, so the search starts at the newest
+ * version from before the patches and goes back about a week with every failure. One that worked beats every guess.
+ */
+export function guessVersion(versions: string[], dates: Record<string, string> | undefined, releasedAt: string | undefined, tried: Tried[]): string | null {
+  const sorted = sortVersionsDesc(versions);
+  const worked = sorted.find((v) => tried.some((t) => t.ok && t.version === v));
+  if (worked) return worked;
+  const failed = new Set(tried.map((t) => t.version));
+  const day = (v: string) => Date.parse(dates?.[v] || '');
+  const from = Date.parse(releasedAt || '');
+  if (from && sorted.some((v) => day(v) <= from)) {
+    const before = sorted.filter((v) => failed.has(v) && day(v) <= from).map(day);
+    const limit = before.length ? Math.min(...before) - 7 * 86400_000 : from;
+    return sorted.find((v) => !failed.has(v) && day(v) <= limit) || null;
+  }
+  const lowest = sorted.filter((v) => failed.has(v)).pop();
+  return sorted.find((v) => !failed.has(v) && (!lowest || compareVersions(v, lowest) < 0)) || null;
+}

@@ -55,6 +55,8 @@ export interface PatchIndex {
   name: string;
   version: string;
   fetchedAt: string;
+  /** When this version of the patches came out */
+  releasedAt?: string;
   /** Where the patch bundle (.rvp/.mpp) can be downloaded, if applicable */
   bundleUrl?: string;
   patches: PatchDef[];
@@ -218,6 +220,8 @@ export interface Attention {
   at: string;
   version?: string;
   details?: string[];
+  /** build-failed: what the log points to. 'version': the patches don't fit this version of the app */
+  suspect?: 'version' | 'other';
 }
 
 export interface SourceMeta {
@@ -272,4 +276,4 @@ export interface StepDef {
   subtitle: string;
 }
 
-export const ENGINE_VERSION = '1.6.3';
+export const ENGINE_VERSION = '1.6.4';

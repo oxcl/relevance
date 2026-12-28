@@ -254,10 +254,10 @@ class GitHub(private val token: String?) {
     }
 
     /** What an app's source says about it, read by the website. */
-    suspend fun source(o: Origin): SourceInfo {
+    suspend fun source(o: Origin, dates: Boolean = false): SourceInfo {
         fun q(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
         // the sign-in is only needed to look at GitHub releases
-        return json.decodeFromString(site("/api/source?type=${o.type}&url=${q(o.url)}" + if (o.prerelease) "&prerelease=1" else "", o.type == "github"))
+        return json.decodeFromString(site("/api/source?type=${o.type}&url=${q(o.url)}" + (if (o.prerelease) "&prerelease=1" else "") + if (dates) "&dates=1" else "", o.type == "github"))
     }
 
     private suspend fun site(path: String, auth: Boolean, body: JsonObject? = null, method: String = if (body != null) "POST" else "GET", at: String = Hosts.site): String = withContext(Dispatchers.IO) {

@@ -240,16 +240,30 @@ test('every patch follows its own bundle, and patches that were skipped are noti
   expect(notApplied('revanced', 'INFO: "Hide ads" disabled \nINFO: "Mine" succeeded \n', ['Hide ads', 'Mine'])).toEqual(['Hide ads']);
 });
 
-test('patches for any version that fail: says to take an older version', async () => {
-  const { tooNewText } = await import('../engine/build');
-  const patches = [
-    { name: 'Hide ads', packages: [{ packageName: 'com.ex', versions: null }] },
-    { name: 'Theme', packages: [{ packageName: 'com.ex', versions: ['1.0'] }] },
-  ];
-  const index = { tool: 'revanced', sourceId: 'revanced', name: 'ReVanced', version: 'v6', fetchedAt: '', patches } as any;
-  expect(tooNewText(index, 'com.ex', ['Hide ads'], '460.0')).toContain('460.0 is probably too new');
-  expect(tooNewText(index, 'com.ex', ['Theme'], '1.0')).toBe('');
-  expect(tooNewText(null, 'com.ex', ['Mine'], '1.0')).toBe('');
+test('a failed build: is it the version, and which one next', async () => {
+  const { blamesVersion } = await import('../engine/build');
+  expect(blamesVersion('SEVERE: "Hide ads" failed:\napp.revanced.patcher.patch.PatchException: Required value was null.')).toBe(true);
+  expect(blamesVersion('ERROR: Patching aborted: Patching failed: Patch "Bad one" failed: Failed to match the fingerprint: Gone@6f0515f0')).toBe(true);
+  expect(blamesVersion('INFO: Skipping "Old one": incompatible with com.ex 1.67.1')).toBe(true);
+  expect(blamesVersion('SEVERE: "Theme" failed:\napp.revanced.patcher.patch.OptionException$ValueRequiredException: The option value is required, but the passed value was null')).toBe(false);
+  expect(blamesVersion('SEVERE: "Theme" failed:\njava.lang.OutOfMemoryError: Java heap space')).toBe(false);
+
+  const { guessVersion, triedVersions, versionSuspected } = await import('../shared/logic');
+  const bad = (version: string, at: string, n: number) => ({ runId: 1, version, status: 'failure' as const, at, trigger: 'manual' as const, error: `${n} of 10 patches were not applied: Hide ads` });
+  const tried = triedVersions([bad('460', '2026-12-28', 7), bad('460', '2026-12-27', 9), { ...bad('459', '2026-12-26', 1), error: 'APKPure responded 500' }, { ...bad('458', '2026-12-25', 1), status: 'running' }]);
+  expect(tried).toEqual([{ version: '460', ok: false, fit: 3, of: 10 }, { version: '459', ok: false }]);
+  expect(versionSuspected({ kind: 'build-failed', message: '', at: '', details: ['7 of 10 patches were not applied: x'] })).toBe(true);
+  expect(versionSuspected({ kind: 'build-failed', message: '', at: '', details: ['7 of 10 patches were not applied: x'], suspect: 'other' })).toBe(false);
+  expect(versionSuspected({ kind: 'signature-changed', message: '', at: '' })).toBe(false);
+
+  // Instagram and ReVanced 6.2.1: 425 is the newest version that takes the patches
+  const dates = { '460': '2026-12-22', '433': '2026-06-07', '432': '2026-05-29', '431': '2026-05-24', '430': '2026-05-18', '429': '2026-05-10', '428': '2026-05-04', '427': '2026-04-27', '426': '2026-04-19', '425': '2026-04-10', '424': '2026-04-03' };
+  const seen = ['460'];
+  while (seen.at(-1) !== '425' && seen.length < 12) seen.push(guessVersion(Object.keys(dates), dates, '2026-06-02T18:30:00', seen.map((version) => ({ version, ok: false })))!);
+  expect(seen).toEqual(['460', '432', '430', '429', '427', '426', '425']);
+  expect(guessVersion(['3', '2', '1'], undefined, undefined, [{ version: '3', ok: false }])).toBe('2');
+  expect(guessVersion(['3', '2', '1'], undefined, undefined, [{ version: '3', ok: false }, { version: '1', ok: true }])).toBe('1');
+  expect(guessVersion(['3'], undefined, undefined, [{ version: '3', ok: false }])).toBe(null);
 });
 
 test("APKPure's files: the developer's key first, then 64-bit, then whole APKs", async () => {

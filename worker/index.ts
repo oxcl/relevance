@@ -1,7 +1,7 @@
 // Relevance thin server: only glue that makes the static app work. It keeps no state of its own
 // (the relay holds recent log lines of running builds for a few hours, then deletes them).
 import { DurableObject } from 'cloudflare:workers';
-import { resolveSource, apkpureCodes } from '../shared/sources';
+import { resolveSource, apkpureCodes, apkpureDates } from '../shared/sources';
 import type { AppSource } from '../shared/types';
 import { ENGINE_VERSION } from '../shared/types';
 import { BUILD_WORKFLOW, PUBLISH_WORKFLOW, repoReadme, updateWorkflow } from '../shared/templates';
@@ -250,9 +250,16 @@ export default {
         const key = new Request(`https://cache.relevance/source?${url.searchParams}`);
         const hit = !bearer(req) && (await cache.match(key));
         if (hit) return hit;
-        const info = await resolveSource(src, { fetch: (i: any, o?: any) => fetch(i, o), githubToken: bearer(req) || undefined });
-        const res = json(info, 200, { 'Cache-Control': 'public, max-age=600' });
-        if (!bearer(req)) ctx.waitUntil(cache.put(key, res.clone()));
+        const get: any = (i: any, o?: any) => fetch(i, o);
+        const [info, dates] = await Promise.all([
+          resolveSource(src, { fetch: get, githubToken: bearer(req) || undefined }),
+          src.type === 'apkpure' && url.searchParams.get('dates') === '1' ? apkpureDates(src.url, get).catch(() => undefined) : undefined,
+        ]);
+        if (dates) info.dates = Object.fromEntries((info.versions || []).filter((v) => dates[v]).map((v) => [v, dates[v]]));
+        // an answer without the dates that were asked for is worth another try soon
+        const whole = dates || src.type !== 'apkpure' || url.searchParams.get('dates') !== '1';
+        const res = json(info, 200, { 'Cache-Control': whole ? 'public, max-age=600' : 'no-store' });
+        if (whole && !bearer(req)) ctx.waitUntil(cache.put(key, res.clone()));
         return res;
       }
 
