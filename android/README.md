@@ -35,8 +35,8 @@ A debug build can use a test server: `am start … --es api http://10.0.2.2:8099
 Links to `relevance.digga.pw/recipe` open in the app. `app/public/.well-known/assetlinks.json` holds the fingerprint of the
 release key for that.
 
-**Release:** raise `versionName` in `app/build.gradle.kts`, then push the tag `android-v<version>`. GitHub builds, signs and
-publishes it (secrets `RELEVANCE_ANDROID_KEYSTORE_BASE64` and `RELEVANCE_ANDROID_KEYSTORE_PASSWORD`), and installed apps
+**Release:** raise `versionName` in `app/build.gradle.kts`, and push to main. GitHub builds, signs and
+publishes it as `android-v<version>` (secrets `RELEVANCE_ANDROID_KEYSTORE_BASE64` and `RELEVANCE_ANDROID_KEYSTORE_PASSWORD`), and installed apps
 offer the update. `relevance.digga.pw/android` always leads to the newest version.
 
 Font: Figtree, SIL Open Font License ([FIGTREE-LICENSE.txt](FIGTREE-LICENSE.txt)).

@@ -1,10 +1,14 @@
 name: Android app
-run-name: Android app ${{ github.ref_name }}
 
-# A tag like android-v1.2.3 builds the app and publishes it. The app updates itself from these releases.
+# A new versionName on main builds the app and publishes it as android-v<version>, unless that release is already there.
+# The app updates itself from these releases.
 on:
   push:
-    tags: ['android-v*']
+    branches: [main]
+    paths: ['android/app/build.gradle.kts', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+concurrency: android-release
 
 permissions:
   contents: write
@@ -18,16 +22,31 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@v7
-      - name: Check that the tag matches the version
-        run: grep -qF "versionName = \"${GITHUB_REF_NAME#android-v}\"" app/build.gradle.kts
+      - name: Is this version new?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -nE 's/^ *versionName = "([0-9]+(\.[0-9]+)+)"$/\1/p' app/build.gradle.kts)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -qxF "android-v$version" <<< "$tags"; then echo "$version is already published"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-java@v6
+        if: steps.version.outputs.new
         with:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
+        if: steps.version.outputs.new
         with:
           gradle-version: '9.9.2'
+      - name: Get the build tools
+        if: steps.version.outputs.new
+        # the servers they come from fail now and then
+        run: for i in 1 2 3; do gradle --console=plain help && exit 0; sleep $((i * 20)); done; exit 1
       - name: Test and build
+        if: steps.version.outputs.new
         env:
           KEYSTORE: ${{ secrets.RELEVANCE_ANDROID_KEYSTORE_BASE64 }}
           RELEVANCE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.RELEVANCE_ANDROID_KEYSTORE_PASSWORD }}
@@ -38,6 +57,8 @@ jobs:
           rm "$RELEVANCE_ANDROID_KEYSTORE"
           mv app/build/outputs/apk/release/app-release.apk relevance.apk
       - name: Publish
+        if: steps.version.outputs.new
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" relevance.apk --title "Relevance for Android ${GITHUB_REF_NAME#android-v}" --generate-notes --latest
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release create "android-v$VERSION" relevance.apk --target "$GITHUB_SHA" --title "Relevance for Android $VERSION" --generate-notes --latest
