@@ -1,0 +1,32 @@
+AntiFeatures:
+  NonFreeNet:
+    en-US: Stores live in GitHub repositories and are built by GitHub Actions.
+Categories:
+  - App Store & Updater
+License: GPL-3.0-only
+WebSite: https://relevance.digga.pw
+SourceCode: https://github.com/oxcl/relevance
+IssueTracker: https://github.com/oxcl/relevance/issues
+
+AutoName: Relevance
+
+RepoType: git
+Repo: https://github.com/oxcl/relevance.git
+Binaries: https://github.com/oxcl/relevance/releases/download/android-v%v/relevance-fdroid.apk
+
+Builds:
+  - versionName: 1.2.0
+    versionCode: 10200
+    commit: android-v1.2.0
+    subdir: android/app
+    gradle:
+      - fdroid
+    rm:
+      - tests
+
+AllowedAPKSigningKeys: cdddc073c712b902b46793f4c93697f8def29aff85452a9a60309fa75a039aa6
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^android-v[\d.]+$
+CurrentVersion: 1.2.0
+CurrentVersionCode: 10200

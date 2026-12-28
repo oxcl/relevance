@@ -14,9 +14,25 @@ android {
         applicationId = "pw.digga.relevance"
         minSdk = 26
         targetSdk = 36
-        // 1.2.3 becomes 10203; the app compares release tags the same way
-        versionName = "1.1.1"
-        versionCode = versionName!!.split('.').fold(0) { n, part -> n * 100 + part.toInt() }
+        // 1.2.3 is 10203; the app compares release tags the same way, and a test checks that both fit together.
+        // Both are written out because F-Droid reads them from here.
+        versionName = "1.2.0"
+        versionCode = 10200
+    }
+    // "github" is the download from relevance.digga.pw and updates itself. "fdroid" leaves that to F-Droid,
+    // asks before it installs anything, and has no logos of other projects.
+    flavorDimensions += "from"
+    productFlavors {
+        create("github") {
+            isDefault = true
+            buildConfigField("boolean", "FDROID", "false")
+        }
+        create("fdroid") { buildConfigField("boolean", "FDROID", "true") }
+    }
+    // F-Droid builds the app again and compares: nothing may be in the file that only one of the two knows
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     buildFeatures {
         compose = true
@@ -39,6 +55,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
+            vcsInfo.include = false
         }
     }
     compileOptions {

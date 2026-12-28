@@ -1,0 +1,6 @@
+First version for F-Droid.
+
+* Create a store, add apps and change them on the phone
+* Watch builds live
+* Downloads are kept and go on where they stopped
+* You can use a Relevance server of your own

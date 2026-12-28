@@ -26,7 +26,7 @@ catches the link can't use it.
 
 ```sh
 nix develop ..#android                      # in this folder
-gradle testDebugUnitTest assembleDebug
+gradle testGithubDebugUnitTest assembleGithubDebug
 ```
 
 A debug build can use a test server: `am start … --es api http://10.0.2.2:8099 --es raw … --es site … --es uploads …
@@ -35,8 +35,14 @@ A debug build can use a test server: `am start … --es api http://10.0.2.2:8099
 Links to `relevance.digga.pw/recipe` open in the app. `app/public/.well-known/assetlinks.json` holds the fingerprint of the
 release key for that.
 
-**Release:** raise `versionName` in `app/build.gradle.kts`, and push to main. GitHub builds, signs and
+**Release:** raise `versionName` and `versionCode` in `app/build.gradle.kts`, and push to main. GitHub builds, signs and
 publishes it as `android-v<version>` (secrets `RELEVANCE_ANDROID_KEYSTORE_BASE64` and `RELEVANCE_ANDROID_KEYSTORE_PASSWORD`), and installed apps
 offer the update. `relevance.digga.pw/android` always leads to the newest version.
+
+**F-Droid:** the flavor `fdroid` has no updates of its own, asks before the first install, updates apps by itself only when
+that is switched on, and shows letters instead of the logos of other projects. Its texts and pictures are in
+`fastlane/metadata/android` at the top of the repository (with a new version, add `changelogs/<versionCode>.txt`), and
+[fdroid/pw.digga.relevance.yml](fdroid/pw.digga.relevance.yml) is the recipe for F-Droid's own repository. The build is
+reproducible: `relevance-fdroid.apk` of a release and F-Droid's own build are the same file apart from the signature.
 
 Font: Figtree, SIL Open Font License ([FIGTREE-LICENSE.txt](FIGTREE-LICENSE.txt)).

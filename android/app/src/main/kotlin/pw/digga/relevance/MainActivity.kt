@@ -59,6 +59,7 @@ import pw.digga.relevance.install.Installs
 import pw.digga.relevance.install.Progress
 import pw.digga.relevance.ui.Add
 import pw.digga.relevance.ui.Agent
+import pw.digga.relevance.ui.Agree
 import pw.digga.relevance.ui.Builds
 import pw.digga.relevance.ui.C
 import pw.digga.relevance.ui.Detail
@@ -268,6 +269,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            if (ui.agree.isNotEmpty()) Agree(ui, model)
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().offset(y = if (where == At.HOME) (-88).dp else 0.dp)) { Said(it.visuals.message) }
         }
     }

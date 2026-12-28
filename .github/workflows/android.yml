@@ -53,12 +53,14 @@ jobs:
         run: |
           export RELEVANCE_ANDROID_KEYSTORE="$RUNNER_TEMP/relevance.jks"
           base64 -d <<< "$KEYSTORE" > "$RELEVANCE_ANDROID_KEYSTORE"
-          gradle --console=plain testDebugUnitTest assembleRelease
+          gradle --console=plain testGithubDebugUnitTest testFdroidDebugUnitTest assembleRelease
           rm "$RELEVANCE_ANDROID_KEYSTORE"
-          mv app/build/outputs/apk/release/app-release.apk relevance.apk
+          mv app/build/outputs/apk/github/release/app-github-release.apk relevance.apk
+          # F-Droid builds this one again and takes its signature when both are the same
+          mv app/build/outputs/apk/fdroid/release/app-fdroid-release.apk relevance-fdroid.apk
       - name: Publish
         if: steps.version.outputs.new
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
-        run: gh release create "android-v$VERSION" relevance.apk --target "$GITHUB_SHA" --title "Relevance for Android $VERSION" --generate-notes --latest
+        run: gh release create "android-v$VERSION" relevance.apk relevance-fdroid.apk --target "$GITHUB_SHA" --title "Relevance for Android $VERSION" --generate-notes --latest

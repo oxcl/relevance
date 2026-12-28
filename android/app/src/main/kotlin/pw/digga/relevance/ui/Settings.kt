@@ -23,8 +23,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -106,7 +109,42 @@ fun Settings(ui: Ui, model: AppModel, onBack: () -> Unit, go: (String) -> Unit, 
                 Pill("Sign in with GitHub", { model.signIn(context) }, Modifier.padding(top = 12.dp).fillMaxWidth(), icon = R.drawable.ic_person, big = true, enabled = !ui.signingIn)
             }
         }
-        Text("Relevance ${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 6.dp), style = T.small, color = c.muted)
+        Server(ui, model)
+        Text("Relevance ${BuildConfig.VERSION_NAME}${if (BuildConfig.FDROID) " from F-Droid" else ""}, free software under the GPL 3", Modifier.padding(horizontal = 6.dp), style = T.small, color = c.muted)
+    }
+}
+
+/** The server in between can be the user's own: its source is part of Relevance. */
+@Composable
+private fun Server(ui: Ui, model: AppModel) {
+    val c = C
+    var open by rememberSaveable { mutableStateOf(false) }
+    var address by rememberSaveable(ui.site) { mutableStateOf(if (ui.site == Hosts.SITE) "" else ui.site) }
+    Card {
+        Line(R.drawable.ic_public, "Relevance server", more = ui.site.removePrefix("https://")) { open = !open }
+        AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(Modifier.padding(top = 6.dp), Arrangement.spacedBy(12.dp)) {
+                Field(address, { address = it.trim() }, Hosts.SITE, R.drawable.ic_link, back = c.container, clear = true)
+                Text(ui.siteProblem ?: "It signs you in, finds apps and passes on live logs. You can run your own; the README of Relevance says how. Changing it signs you out.", Modifier.padding(horizontal = 6.dp), style = T.small, color = if (ui.siteProblem != null) c.error else c.muted)
+                Pill(if ("site" in ui.busy) "Looking for it" else "Use this server", { model.server(address) }, Modifier.fillMaxWidth(), Tone.SOFT, enabled = "site" !in ui.busy && address.trim().trimEnd('/').ifEmpty { Hosts.SITE } != ui.site)
+            }
+        }
+    }
+}
+
+/** Before the first install of the F-Droid version: these apps didn't go through F-Droid. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Agree(ui: Ui, model: AppModel) {
+    val c = C
+    ModalBottomSheet({ model.agree(false) }, sheetState = rememberModalBottomSheetState(true), containerColor = c.bg) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
+            Text("Install apps from this store?", style = T.section, color = c.ink)
+            Text("They come from ${ui.repo.orEmpty()} on GitHub, not from F-Droid. F-Droid didn't build or check them, and they may contain code that isn't free software.", color = c.text2)
+            Text("Relevance checks that each file is the one the store published. Only go on if you trust whoever runs the store.", color = c.text2)
+            Pill("Install from this store", { model.agree(true) }, Modifier.padding(top = 6.dp).fillMaxWidth(), big = true)
+            Pill("Don't install", { model.agree(false) }, Modifier.fillMaxWidth(), Tone.SOFT, big = true)
+        }
     }
 }
 

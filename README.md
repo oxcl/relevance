@@ -55,6 +55,11 @@ bun run dev            # vite dev server (proxy /api to `wrangler dev` on :8787)
 bun run deploy         # build + wrangler deploy
 ```
 
+### Your own server
+
+`bun run deploy` puts the website and the worker into a Cloudflare account of yours; change the name and domain in
+`wrangler.jsonc` first and set the secrets below. In the Android app, enter its address under Settings, Relevance server.
+
 ### Worker secrets
 
 | Secret | Purpose |
@@ -70,3 +75,10 @@ channels (GitHub issue, in-app, F-Droid warning) still work.
 
 Relevance is a tool. It stores no APKs and runs no builds itself; users build and publish under
 their own GitHub account and are responsible for what they build.
+
+## Licence
+
+Code and pictures are free software under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only).
+Not ours, and only used to name the projects they stand for: the logos of ReVanced, Morphe, LSPatch, MicroG and others.
+The font Figtree is under the [SIL Open Font License](android/FIGTREE-LICENSE.txt). The signs come from Google's Material Symbols
+(Apache License 2.0).

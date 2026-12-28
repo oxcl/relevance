@@ -88,6 +88,10 @@ data class Ui(
     val dark: Boolean? = null,
     /** What is being done right now, for buttons that wait for it */
     val busy: Set<String> = emptySet(),
+    /** Installs that wait until the user has agreed to installing from a store at all */
+    val agree: List<Pair<String, String>> = emptyList(),
+    val site: String = Hosts.site,
+    val siteProblem: String? = null,
 )
 
 /** A new store that is being made. `step` is under way, everything before it is done. */
@@ -115,6 +119,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        prefs.site?.let { Hosts.site = it }
         val snap = prefs.snapshot
         ui.value = Ui(prefs.repo, prefs.login, prefs.avatar, snap, snap?.let(app::items).orEmpty(), autoUpdate = prefs.autoUpdate, notify = prefs.notify, dark = prefs.dark)
         viewModelScope.launch { Installs.changes.drop(1).collect { look() } }
@@ -440,7 +445,43 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---- installing ----
 
-    fun install(item: Item, release: Release? = item.state.current) = release?.let { Installs.start(app, item.app.id, it.tag) }
+    fun install(item: Item, release: Release? = item.state.current) {
+        val tag = release?.tag ?: return
+        if (prefs.agreed) Installs.start(app, item.app.id, tag) else ui.update { it.copy(agree = it.agree + (item.app.id to tag)) }
+    }
+
+    /** The answer to the question before the first install. */
+    fun agree(yes: Boolean) {
+        val waiting = ui.value.agree
+        ui.update { it.copy(agree = emptyList()) }
+        if (!yes) return
+        prefs.agreed = true
+        waiting.forEach { (id, tag) -> Installs.start(app, id, tag) }
+    }
+
+    /** Uses another Relevance server, or the usual one when [address] is empty. Access to GitHub was given to the old one, so it ends. */
+    fun server(address: String) {
+        val new = address.trim().trimEnd('/').ifEmpty { Hosts.SITE }.let { if ("://" in it) it else "https://$it" }
+        if (new == Hosts.site || "site" in ui.value.busy) return
+        viewModelScope.launch {
+            ui.update { it.copy(busy = it.busy + "site", siteProblem = null) }
+            try {
+                if (!hub.serves(new)) throw Problem("")
+                val had = ui.value.login != null
+                if (had) signOut()
+                Hosts.site = new
+                prefs.site = new.takeIf { it != Hosts.SITE }
+                current = null
+                ui.update { it.copy(site = new) }
+                say(if (had) "The server is changed. Sign in again to go on." else "The server is changed.")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                ui.update { it.copy(siteProblem = "There is no Relevance server at $new.") }
+            } finally {
+                ui.update { it.copy(busy = it.busy - "site") }
+            }
+        }
+    }
 
     fun updateAll() = ui.value.items.filter { it.kind == Kind.UPDATE && Installs.state.value[it.app.id].let { p -> p == null || p is Progress.Failed } }.forEach { install(it) }
 

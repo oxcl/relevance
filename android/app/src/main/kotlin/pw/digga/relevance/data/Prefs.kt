@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.io.File
+import pw.digga.relevance.BuildConfig
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -26,11 +27,21 @@ class Prefs(private val context: Context) {
         get() = p.getString("avatar", null)
         set(v) = p.edit().putString("avatar", v).apply()
     var autoUpdate: Boolean
-        get() = p.getBoolean("autoUpdate", true)
+        get() = p.getBoolean("autoUpdate", !BuildConfig.FDROID)
         set(v) = p.edit().putBoolean("autoUpdate", v).apply()
     var notify: Boolean
         get() = p.getBoolean("notify", true)
         set(v) = p.edit().putBoolean("notify", v).apply()
+
+    /** The user knows that F-Droid doesn't check the apps of a store, and wants to install them */
+    var agreed: Boolean
+        get() = p.getBoolean("agreed", !BuildConfig.FDROID)
+        set(v) = p.edit().putBoolean("agreed", v).apply()
+
+    /** A Relevance server of the user's own */
+    var site: String?
+        get() = p.getString("site", null)
+        set(v) = p.edit().putString("site", v).apply()
 
     /** null follows the phone */
     var dark: Boolean?

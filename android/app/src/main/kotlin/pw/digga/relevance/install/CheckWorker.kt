@@ -10,6 +10,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
+import pw.digga.relevance.BuildConfig
 import pw.digga.relevance.data.GitHub
 import pw.digga.relevance.data.Kind
 import pw.digga.relevance.data.Prefs
@@ -20,7 +21,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result {
         val c = applicationContext
         val prefs = Prefs(c)
-        self(prefs)
+        if (!BuildConfig.FDROID) self(prefs)
         val repo = prefs.repo ?: return Result.success()
         val snap = try {
             GitHub(prefs.token).store(repo)

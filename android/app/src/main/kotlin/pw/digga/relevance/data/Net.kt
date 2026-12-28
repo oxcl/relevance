@@ -46,6 +46,8 @@ object Hosts {
     var raw = "https://raw.githubusercontent.com"
     var uploads = "https://uploads.github.com"
     var site = "https://relevance.digga.pw"
+    /** Where the sign-in, app sources and live logs come from, unless the user runs a server of their own */
+    const val SITE = "https://relevance.digga.pw"
     const val OWN_REPO = "oxcl/relevance"
 }
 
@@ -258,9 +260,9 @@ class GitHub(private val token: String?) {
         return json.decodeFromString(site("/api/source?type=${o.type}&url=${q(o.url)}" + if (o.prerelease) "&prerelease=1" else "", o.type == "github"))
     }
 
-    private suspend fun site(path: String, auth: Boolean, body: JsonObject? = null, method: String = if (body != null) "POST" else "GET"): String = withContext(Dispatchers.IO) {
+    private suspend fun site(path: String, auth: Boolean, body: JsonObject? = null, method: String = if (body != null) "POST" else "GET", at: String = Hosts.site): String = withContext(Dispatchers.IO) {
         try {
-            val c = open(Hosts.site + path, token.takeIf { auth }, method = method, body = body?.toString())
+            val c = open(at + path, token.takeIf { auth }, method = method, body = body?.toString())
             try {
                 val ok = c.responseCode == 200
                 val text = (if (ok) c.inputStream else c.errorStream)?.bufferedReader()?.readText().orEmpty()
@@ -275,6 +277,8 @@ class GitHub(private val token: String?) {
     }
 
     suspend fun server(): Config0 = json.decodeFromString(site("/api/config", false))
+    /** Whether a Relevance server answers there. Nothing about the user is sent. */
+    suspend fun serves(at: String) = json.decodeFromString<Config0>(site("/api/config", false, at = at)).engineVersion.isNotEmpty()
     suspend fun engine(repo: String): Engine = json.decodeFromString(site("/api/engine?repo=$repo", false))
 
     /** Lets the server write to the verified address of the GitHub account about this store. */
@@ -450,7 +454,7 @@ class GitHub(private val token: String?) {
     }
 
     /** The tag of the newest release of this app, when it is newer than the app that is running. */
-    suspend fun newerSelf(): String? = own()?.takeIf { !it.draft && (selfCode(it.tag_name) ?: 0) > BuildConfig.VERSION_CODE }?.tag_name
+    suspend fun newerSelf(): String? = if (BuildConfig.FDROID) null else own()?.takeIf { !it.draft && (selfCode(it.tag_name) ?: 0) > BuildConfig.VERSION_CODE }?.tag_name
 
     suspend fun own(): GhRelease? = text("${Hosts.api}/repos/${Hosts.OWN_REPO}/releases/latest", auth = false)?.let { json.decodeFromString(it) }
 }

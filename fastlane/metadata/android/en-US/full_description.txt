@@ -1,0 +1,22 @@
+Relevance turns a GitHub repository of yours into your own app store.
+
+Add an app, choose what to change about it, and GitHub builds it for you, signed with your own key. New versions are built by themselves. Relevance shows every app of your store, installs them and tells you about updates.
+
+<b>What you can do</b>
+
+* Add apps from F-Droid, GitHub, a link or a file on your phone
+* Change the name, icon, package name and version, or apply patches
+* Draw a new look for an icon with colors, badges and text
+* Install a second copy of an app next to the first one
+* Watch a build live, stop it or start it again
+* Share how an app is built, so that others can build the same with their own key
+* Let others follow your store with any F-Droid client
+
+<b>Good to know</b>
+
+* You need a GitHub account to make a store. Looking at a public store works without one.
+* The builds run in your own GitHub account. You are responsible for what you build and publish; only change apps where you are allowed to.
+* Apps of a store come from GitHub, not from F-Droid, and F-Droid doesn't check them. Relevance asks before the first install and checks every file against the store.
+* A small server signs you in, finds apps and passes on live logs. It keeps nothing about you, and you can run your own.
+
+No ads and no tracking.

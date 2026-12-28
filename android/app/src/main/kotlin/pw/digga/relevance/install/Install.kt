@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import pw.digga.relevance.BuildConfig
 import pw.digga.relevance.data.GitHub
 import pw.digga.relevance.data.Prefs
 import pw.digga.relevance.data.Problem
@@ -88,7 +89,7 @@ class InstallWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // Android only allows this while the app is on the screen; without it the download still runs, just less protected
         if (byUser) runCatching { setForeground(getForegroundInfo()) }
         return try {
-            one.withLock { if (id == Installs.SELF) self() else fromStore() }
+            one.withLock { if (!BuildConfig.FDROID && id == Installs.SELF) self() else fromStore() }
             Result.success()
         } catch (e: CancellationException) {
             throw e
