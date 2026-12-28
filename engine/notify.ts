@@ -24,7 +24,7 @@ export async function notify(cfg: RelevanceConfig, app: AppConfig, st: AppState)
     `- Open in Relevance: ${appUrl}`,
     `- Build log: ${runUrl}`,
     '',
-    ...(att.kind === 'reinstall' ? [] : ['The last good build stays published until you act.']),
+    ...(att.kind === 'reinstall' || !st.current ? [] : ['The last good build stays published until you act.']),
   ].join('\n');
 
   if (n.issue) {

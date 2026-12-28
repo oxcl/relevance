@@ -12,5 +12,6 @@ Things the owner asked to be reminded of. Remove an entry when it is done.
   posts disappear, and whether the feed feels slower. It was never seen in the whole app or with Jev's real answers.
   See [patches/x-feed-filter](../patches/x-feed-filter/README.md).
 - **Relevance on F-Droid**: the merge request waits until the owner has tried the F-Droid version, read the request and said yes.
+  Point the recipe at the newest version first (the branch says 1.2.0).
 
 The time-travel test is described in [time-travel.md](time-travel.md).

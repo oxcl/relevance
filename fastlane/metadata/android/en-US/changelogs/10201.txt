@@ -1,0 +1,1 @@
+Every version an app's source offers can be chosen, not only the newest 20. Clearer words when a build fails before there is a first one.

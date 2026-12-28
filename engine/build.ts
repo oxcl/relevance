@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import type { AppConfig, AppState, PatchIndex, PatchSource, RelevanceConfig, ReleaseEntry } from '../shared/types';
-import { attemptKey, configHash, downgradeText, findPatch, missingText, needsRebuild, nextVersionCode, pickTarget, sortVersionsDesc, wouldDowngrade, type TargetResult } from '../shared/logic';
+import { attemptKey, configHash, downgradeText, findPatch, missingText, needsRebuild, nextVersionCode, pickTarget, sortVersionsDesc, wouldDowngrade, versionsFor, type TargetResult } from '../shared/logic';
 import { getDownload, resolveSource } from '../shared/sources';
 import {
   BUILTIN_SOURCES,
@@ -567,6 +567,15 @@ export function notApplied(tool: 'revanced' | 'morphe', output: string, wanted: 
   return [...new Set(wanted)].filter((n) => !done.has(n.trim()));
 }
 
+/** Patches made for "any version" still break when the app changes, and only the owner can pick an older one. */
+export function tooNewText(index: PatchIndex | null, pkg: string, missing: string[], version: string | null | undefined): string {
+  const anyVersion = missing.some((n) => {
+    const def = findPatch(index, n, pkg);
+    return def && versionsFor(def, pkg) === null;
+  });
+  return anyVersion ? `. These patches don't say which versions they fit, and ${version || 'this version'} is probably too new for them. Choose an older version of the app` : '';
+}
+
 export async function patch(appId: string) {
   const cfg = loadConfig();
   const app = getApp(cfg, appId);
@@ -619,7 +628,7 @@ export async function patch(appId: string) {
     log(`Applying ${wanted.length} patches with ${ps.name} ${main.version}`);
     const missing = notApplied(app.tool, await run('java', args), wanted);
     if (missing.length)
-      throw new Error(`${missing.length} of ${wanted.length} patches were not applied: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ', …' : ''}`);
+      throw new Error(`${missing.length} of ${wanted.length} patches were not applied: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ', …' : ''}${tooNewText(index, app.packageName, missing, p.version)}`);
     ok(`All ${wanted.length} patches applied`);
   }
   if (!existsSync(out)) throw new Error('Patching produced no APK');
@@ -1008,7 +1017,7 @@ export async function fail(appId: string, opts: { cancelled: boolean; error?: st
         kind,
         message:
           kind === 'build-failed'
-            ? `Building ${version ? 'version ' + version : 'the update'} failed${err.step ? ` during "${err.step}"` : ''}. The last good build stays published.`
+            ? `Building ${version ? 'version ' + version : 'the update'} failed${err.step ? ` during "${err.step}"` : ''}.${s.current ? ' The last good build stays published.' : ''}`
             : message,
         at: new Date().toISOString(),
         version,

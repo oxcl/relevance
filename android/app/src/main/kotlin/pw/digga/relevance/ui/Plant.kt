@@ -42,6 +42,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -418,10 +420,14 @@ private fun Version(d: Draft, picked: String?, supported: List<String>?, asking:
                 if (d.newPkg.isBlank()) RoundButton(R.drawable.ic_stars, "Suggest another package", suggest, back = c.amberC)
             }
             Text(if (wrong) "A package name looks like com.example.app." else "With another package name the app fits next to the original one. Some apps notice that and stop working.", style = T.small, color = if (wrong) c.error else c.muted)
-            val all = remember(supported, d.info, d.pin) { newestFirst((if (d.info?.versions != null && supported != null) supported.filter { it in d.info.versions }.ifEmpty { supported } else supported ?: d.info?.versions.orEmpty()) + listOfNotNull(d.pin)).take(20) }
-            if (d.origin.type != "upload") Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                Chip("Newest", d.pin == null) { pin(null) }
-                all.forEach { v -> Chip(v, d.pin == v) { pin(v) } }
+            val all = remember(supported, d.info, d.pin) { newestFirst((if (d.info?.versions != null && supported != null) supported.filter { it in d.info.versions }.ifEmpty { supported } else supported ?: d.info?.versions.orEmpty()) + listOfNotNull(d.pin)).distinct() }
+            var find by rememberSaveable { mutableStateOf("") }
+            val found = remember(all, find) { all.filter { it.startsWith(find.trim()) } }
+            if (d.origin.type != "upload" && all.size > 12) Field(find, { find = it }, "Find a version", R.drawable.ic_search, back = c.container, clear = true)
+            if (d.origin.type != "upload") LazyRow(state = rememberLazyListState(all.indexOf(d.pin) + 1), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (find.isBlank()) item("newest") { Chip("Newest", d.pin == null) { pin(null) } }
+                items(found, { it }) { v -> Box(Modifier.animateItem()) { Chip(v, d.pin == v) { pin(v) } } }
+                if (found.isEmpty() && find.isNotBlank()) item("none") { Text("There is no version ${find.trim()} to get.", Modifier.animateItem(), style = T.small, color = c.muted) }
             }
             Text(if (d.origin.type == "upload") "For another version, choose a newer file under \"From your file\"." else if (d.pin == null) "New versions are built by themselves." else "The app stays on this version until you choose another.", style = T.small, color = c.muted)
         }

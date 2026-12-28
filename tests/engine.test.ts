@@ -240,6 +240,18 @@ test('every patch follows its own bundle, and patches that were skipped are noti
   expect(notApplied('revanced', 'INFO: "Hide ads" disabled \nINFO: "Mine" succeeded \n', ['Hide ads', 'Mine'])).toEqual(['Hide ads']);
 });
 
+test('patches for any version that fail: says to take an older version', async () => {
+  const { tooNewText } = await import('../engine/build');
+  const patches = [
+    { name: 'Hide ads', packages: [{ packageName: 'com.ex', versions: null }] },
+    { name: 'Theme', packages: [{ packageName: 'com.ex', versions: ['1.0'] }] },
+  ];
+  const index = { tool: 'revanced', sourceId: 'revanced', name: 'ReVanced', version: 'v6', fetchedAt: '', patches } as any;
+  expect(tooNewText(index, 'com.ex', ['Hide ads'], '460.0')).toContain('460.0 is probably too new');
+  expect(tooNewText(index, 'com.ex', ['Theme'], '1.0')).toBe('');
+  expect(tooNewText(null, 'com.ex', ['Mine'], '1.0')).toBe('');
+});
+
 test("APKPure's files: the developer's key first, then 64-bit, then whole APKs", async () => {
   const { abisOf, parseListing, rankVariants, usualCert } = await import('../engine/apkpure');
   const listing = parseListing(new Uint8Array(readFileSync('tests/fixtures/apkpure-listing.bin')), 'com.google.android.youtube');

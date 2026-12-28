@@ -261,7 +261,7 @@ fun RunPage(id: Long, ui: Ui, model: AppModel, onBack: () -> Unit, go: (String) 
             Notice("${app.app.title} ${app.state.current?.version.orEmpty()} is in your store", null, Modifier.animateItem().padding(16.dp, 6.dp), c.oliveC, c.onOliveC, R.drawable.ic_sprout) { Pill("See the app", { go(app.app.id) }, Modifier.padding(top = 8.dp)) }
         }
         if (done && run?.conclusion == "failure" && app?.state?.attention != null) item("bad") {
-            Notice("The last good build stays in the store", app.state.attention.details.firstOrNull() ?: app.state.attention.message, Modifier.animateItem().padding(16.dp, 6.dp), c.errorC, c.error, R.drawable.ic_error)
+            Notice(if (app.state.current != null) "The last good build stays in the store" else "Nothing is in the store yet", app.state.attention.details.firstOrNull() ?: app.state.attention.message, Modifier.animateItem().padding(16.dp, 6.dp), c.errorC, c.error, R.drawable.ic_error)
         }
         plan.forEachIndexed { n, (s, name) ->
             val (status, conclusion) = states[n]

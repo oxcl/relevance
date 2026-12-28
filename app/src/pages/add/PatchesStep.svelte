@@ -55,7 +55,7 @@
     return app.patches.find((p) => p.name === name);
   }
   const target = $derived(pickTarget(isModules ? null : index, pkg, app.patches, d.info?.versions ?? null, null));
-  const pinChoices = $derived(sortVersionsDesc([...(target.supported || []), ...(d.info?.versions || [])]).slice(0, 30));
+  const pinChoices = $derived(sortVersionsDesc([...(target.supported || []), ...(d.info?.versions || [])]));
   let pinOn = $state(!!app.pin);
 
   function openOptions(p: PatchDef) {

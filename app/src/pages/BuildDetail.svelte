@@ -252,7 +252,7 @@
     </div>
   {/if}
   {#if done && run.conclusion === 'failure' && st?.attention}
-    <div class="notice error done" in:fly={{ y: 10 }}><Icon name="error" /><span>{st.attention.details?.[0] || st.attention.message} The last good build stays published.</span></div>
+    <div class="notice error done" in:fly={{ y: 10 }}><Icon name="error" /><span>{(st.attention.details?.[0] || st.attention.message).replace(/\.$/, '')}{st.current ? '. The last good build stays published.' : '.'}</span></div>
   {/if}
 
   <div class="steps">
